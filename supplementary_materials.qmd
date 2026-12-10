@@ -10,148 +10,22 @@ execute:
   echo: false
   warning: false
   message: false
-editor_options: 
+editor_options:
   chunk_output_type: inline
 bibliography: references.bib
+csl: science.csl
 ---
 
 ```{r setup, include=FALSE}
-# Setup, libraries, and data loading
-library(tidyverse)
-library(scales)
-library(lubridate)
-library(ggplot2)
+# =============================================================================
+# All numbers are computed in R/analysis.R, the same file used by the main text and the
+# online dashboard, so the three documents always agree.
+# =============================================================================
+source("R/analysis.R")    # data, direct cost, reasons, domains, publishers and author consequences
+source("R/plot_theme.R")  # shared colours and ggplot theme
 
-# Input files
-papers_file  <- "data/processed/FINAL_Retractions_Costs_and_Pubs.csv"
-authors_file <- "data/processed/Author_Funding_Matches.csv"
-cpi_file     <- "data/processed/annual_cpi.csv"
-collision_flags_file <- "data/processed/author_collision_flags.csv"  # built by build_collision_flags.R
-grant_keep_file      <- "data/processed/author_grant_keep.csv"       # built by build_collision_flags.R
-
-# Load CPI
-annual_cpi <- read_csv(cpi_file, show_col_types = FALSE)
-if (!"Inflation_Multiplier" %in% colnames(annual_cpi)) {
-  current_cpi <- max(annual_cpi$CPI, na.rm = TRUE)
-  annual_cpi$Inflation_Multiplier <- current_cpi / annual_cpi$CPI
-}
-
-# Load Papers (one row per retracted article). Parse the publication/retraction years and
-# the lag between them, compute each paper's attributed NIH cost (its grants' total cost
-# divided by the number of publications those grants produced), and join the CPI table to
-# express that cost in current (cpi_year) dollars. Mirrors the loader in policy_analysis.qmd.
-df_papers <- read_csv(papers_file, show_col_types = FALSE) %>%
-  mutate(
-    Publication_Year = as.numeric(str_extract(OriginalPaperDate, "(?<=/)\\d{4}")),
-    Retraction_Year  = as.numeric(str_extract(RetractionDate,    "(?<=/)\\d{4}")),
-    retraction_lag   = Retraction_Year - Publication_Year,
-    attributed_cost_raw = ifelse(
-      !is.na(Total_Grant_Pubs) & Total_Grant_Pubs > 0,
-      Total_NIH_Funding_Cost / Total_Grant_Pubs,
-      NA
-    )
-  ) %>%
-  left_join(annual_cpi, by = c("Publication_Year" = "Fiscal_Year")) %>%
-  mutate(attributed_cost_adjusted = attributed_cost_raw * Inflation_Multiplier)
-
-# Load Authors
-df_authors <- read_csv(authors_file, show_col_types = FALSE) %>%
-  group_by(Original_Author_Name) %>%
-  mutate(First_Retraction_Year = min(Retraction_Year, na.rm = TRUE)) %>%
-  ungroup() %>%
-  mutate(diff_retracted = Fiscal_Year - First_Retraction_Year) %>%
-  distinct(Original_Author_Name, Grant_ID, Fiscal_Year, Funding_Amount, diff_retracted) %>%
-  left_join(annual_cpi, by = "Fiscal_Year") %>%
-  mutate(Funding_Adjusted = Funding_Amount * Inflation_Multiplier)
-
-# Name-collision flags (built by build_collision_flags.R); used in the consequences-correction
-# methods section below.
-collision_flags    <- read_csv(collision_flags_file, show_col_types = FALSE)
-n_collision_authors <- sum(collision_flags$n_pi_id > 1)
-
-# Key values for text
-Sys.setlocale("LC_TIME", "C")
-month_year <- format(Sys.Date(), "%B %Y")
-total_articles <- nrow(df_papers)
-nih_articles <- sum(!is.na(df_papers$attributed_cost_raw))
-mean_cost <- mean(df_papers$attributed_cost_adjusted, na.rm = TRUE)
-total_cost <- sum(df_papers$attributed_cost_adjusted, na.rm = TRUE)
-
-# Calculate variables for the results section
-mean_pub_year <- round(mean(df_papers$Publication_Year, na.rm = TRUE))
-iqr_pub_year <- paste(quantile(df_papers$Publication_Year, c(0.25, 0.75), na.rm = TRUE), collapse = "-")
-mean_ret_year <- round(mean(df_papers$Retraction_Year, na.rm = TRUE))
-iqr_ret_year <- paste(quantile(df_papers$Retraction_Year, c(0.25, 0.75), na.rm = TRUE), collapse = "-")
-mean_lag <- round(mean(df_papers$retraction_lag, na.rm = TRUE), 1)
-
-# Procedural / administrative "meta-reasons" that describe the status or process of a
-# retraction (the journal/publisher looking into it, or notice-status labels) rather than a
-# substantive cause of the retraction. These are excluded from reason-counting analyses
-# (the per-paper retraction-lag comparison is unaffected, as it does not group by reason).
-# Note: institutional, ORI, and third-party investigations are kept, as they signal a
-# substantive misconduct process.
-meta_reasons <- c(
-  "Investigation by Journal/Publisher",
-  "Notice - Limited or No Information", "Notice - No/Limited Information",
-  "Notice - Lack of", "Notice - Unable to Access via current resources",
-  "Date of Article and/or Notice Unknown", "Date of Retraction/Other Unknown",
-  "Upgrade/Update of Prior Notice(s)", "Removed"
-)
-
-# Broad reason categories, shared by the reasons figure and the reason-by-funding-source
-# table so the two are congruent. Each raw Retraction Watch label maps to at most one
-# category; a paper may list several labels, so categories are not mutually exclusive and need
-# not cover every label. Procedural/administrative meta-reasons (above) are not included.
-reason_clusters <- list(
-  "Data & image fabrication / manipulation" = c("Duplication of/in Image", "Manipulation of Images", "Falsification/Fabrication of Image", "Concerns/Issues about Image", "Plagiarism of Image", "Unreliable Image", "Falsification/Fabrication of Data", "Falsification/Fabrication of Results"),
-  "Formal misconduct investigation"        = c("Investigation by Company/Institution", "Investigation by ORI", "Investigation by Third Party", "Misconduct - Official Investigation(s) and/or Finding(s)", "Misconduct by Author"),
-  "Reliability / reproducibility concerns" = c("Unreliable Results and/or Conclusions", "Unreliable Data", "Concerns/Issues about Data", "Concerns/Issues about Results and/or Conclusions", "Results Not Reproducible", "Original Data and/or Images not Provided and/or not Available"),
-  "Plagiarism / duplicate publication"     = c("Plagiarism of/in Article", "Plagiarism of Text", "Plagiarism of Data", "Duplication of/in Article", "Duplication of Text", "Euphemisms for Plagiarism", "Euphemisms for Duplication", "Duplication of Data"),
-  "Honest error"                           = c("Error in Data", "Error in Analyses", "Error in Results and/or Conclusions", "Error in Methods", "Error in Image"),
-  "Paper mill / compromised peer review / AI generated content" = c("Compromised Peer Review", "Concerns/Issues about Peer Review", "Paper Mill", "False/Forged Authorship", "False/Forged Affiliation", "Computer-Aided Content or Computer-Generated Content")
-)
-
-# Three most frequent raw retraction-reason labels (excluding the procedural meta-reasons),
-# split from the ";"-separated Reason field, for inline reporting in the text.
-reasons_data <- df_papers %>% drop_na(Reason) %>% separate_rows(Reason, sep = ";") %>%
-  mutate(Reason = str_trim(Reason)) %>% filter(Reason != "", !Reason %in% meta_reasons)
-top_reasons <- reasons_data %>% count(Reason, sort = TRUE) %>% slice_head(n = 3) %>% pull(Reason)
-top_reasons_str <- paste(top_reasons, collapse = ", ")
-
-# Three most frequent publishers (raw, ungrouped) for inline reporting.
-publishers_data <- df_papers %>% drop_na(Publisher) %>% mutate(Publisher = str_trim(Publisher)) %>% filter(Publisher != "")
-top_publishers <- publishers_data %>% count(Publisher, sort = TRUE) %>% slice_head(n = 3) %>% pull(Publisher)
-top_publishers_str <- paste(top_publishers, collapse = ", ")
-
-# Cohort-wide average funding pre vs post retraction, used for a headline value in the text.
-# (A simple, uncorrected timeline average; the collision-corrected per-author analysis and its
-# figure are computed later, in the "Distribution of per-author funding" chunk below.)
-total_cohort_authors <- n_distinct(df_authors$Original_Author_Name)
-tl <- df_authors %>% filter(diff_retracted >= -3 & diff_retracted <= 3) %>%
-  group_by(diff_retracted) %>%
-  summarise(Total_Adjusted_Funding = sum(Funding_Adjusted, na.rm = TRUE)) %>%
-  mutate(Average_Funding_Per_Author = Total_Adjusted_Funding / total_cohort_authors)
-
-mean_pre <- mean(tl$Average_Funding_Per_Author[tl$diff_retracted %in% c(-3, -2, -1)], na.rm = TRUE)
-mean_post <- mean(tl$Average_Funding_Per_Author[tl$diff_retracted %in% c(1, 2, 3)], na.rm = TRUE)
-pct_change <- (mean_post - mean_pre) / mean_pre * 100
-
-corporate_colors <- c("NIH Funded" = "#d16b2a",
-                      "Not NIH Funded / Other" = "#00716f")
-
-# Theme matched to policy_analysis.qmd so both documents share the same look (base 18,
-# bold axis titles size 20, axis text 18, legend text 20).
-dashboard_theme <- theme_classic(base_size = 18) +
-  theme(
-    legend.position  = "top",
-    legend.title     = element_blank(),
-    legend.text      = element_text(size = 20),
-    axis.title       = element_text(size = 20, face = "bold"),
-    axis.text        = element_text(size = 18),
-    plot.background  = element_rect(fill = "transparent", color = NA),
-    panel.background = element_rect(fill = "transparent", color = NA),
-    panel.grid.major.y = element_line(color = "gray90", linewidth = 0.5)
-  )
+dashboard_url <- "https://sandovallentisco.github.io/nih-retractions-cost/"  # living dashboard
+fmt_p2 <- function(p) if_else(p < 0.001, "< 0.001", sprintf("%.3f", p))      # p-value for tables
 ```
 
 # Supplementary methods
@@ -160,29 +34,33 @@ dashboard_theme <- theme_classic(base_size = 18) +
 
 First, we retrieved the latest version of the Retraction Watch Database (RWD) from the Crossref repository (<https://gitlab.com/crossref/retraction-watch-data>). We only considered entries marked as retractions and not expressions of concern or corrections. We also excluded entries classified as 'Retract and Replace', which indicates that a paper was retracted but subsequently replaced by a corrected version, as this implies the work only contained remediable errors and remains valid in the literature. Additionally, we omitted retractions that did not represent a high likelihood of serious error and/or misconduct by the authors (e.g., administrative or publisher errors), filtering out entries classified as 'Error by Journal/Publisher', 'Duplicate Publication through Error by Journal/Publisher', or 'Withdrawn (out of date)' provided these were not accompanied by additional reasons suggesting author fault.
 
-For those eligible retracted articles for which RWD identified an institutional affiliation within the U.S., we used a custom Python script to automate the retrieval of supplementary funding metadata. This script queried PubMed using the National Center for Biotechnology Information (NCBI) Entrez API to get funding information (grant IDs and and the total number of publications under each grant). We judged the accuracy of PubMed NIH funding information to be good, with very few missing grants (see more details in the next section). In fact, PubMed sometimes captured more grants than were explicitly reported in the article text, which reflects the fact that PubMed also incorporates grant–publication associations from sources beyond the manuscript itself. For example, through the NIH's My NCBI / My Bibliography system, where investigators link their accounts to eRA Commons and associate their publications with active grants for routine bibliography management and when preparing annual progress reports (RPPRs). Additional grant information might come from publisher deposits, the NIH Manuscript Submission System (NIHMS), and NLM's own text mining and indexing processes. Together, these mechanisms can capture official funding support even when authors inadvertently omitted the grant numbers from the manuscript's acknowledgments section. Finally, to retrieve the funding amount associated with a grant, we used the NIH Research Portfolio Online Reporting Tools Expenditure and Results (RePORTER) tool. Databases from all available fiscal years were downloaded using the ExPORTER tool. Grant IDs were searched within these databases, extracting the funding amount associated with each one.
+For those eligible retracted articles for which RWD identified an institutional affiliation within the U.S., we used a custom Python script to automate the retrieval of supplementary funding metadata. This script queried PubMed using the National Center for Biotechnology Information (NCBI) Entrez API to get funding information (grant IDs and the total number of publications under each grant). We judged the accuracy of PubMed NIH funding information to be good, with very few missing grants (see more details in the next section). In fact, PubMed sometimes captured more grants than were explicitly reported in the article text, which reflects the fact that PubMed also incorporates grant–publication associations from sources beyond the manuscript itself. For example, through the NIH's My NCBI / My Bibliography system, where investigators link their accounts to eRA Commons and associate their publications with active grants for routine bibliography management and when preparing annual progress reports (RPPRs). Additional grant information might come from publisher deposits, the NIH Manuscript Submission System (NIHMS), and NLM's own text mining and indexing processes. Together, these mechanisms can capture official funding support even when authors inadvertently omitted the grant numbers from the manuscript's acknowledgments section. Finally, to retrieve the funding amount associated with a grant, we used the NIH Research Portfolio Online Reporting Tools Expenditure and Results (RePORTER) tool. Databases from all available fiscal years were downloaded using the ExPORTER tool. Grant IDs were searched within these databases, extracting the funding amount associated with each one (see "Funding amounts from NIH ExPORTER" below).
 
 ## Examining the accuracy of PubMed NIH funding information
 
-To assess the accuracy of the retrieved NIH funding data, we qualitatively compared the funding and acknowledgement sections of the first entries (i.e., the most recent entries) from the Retraction Watch Database (RWD) (version retrieved in December 2025) with the information from PubMed. This way, we inspected a total of 123 entries for which there was an associated PubMed ID. Using this sample, we detected that while reported grants from non-NIH funding bodies were frequently missing from the PubMed metadata, NIH grants reported in the articles were correctly included in PubMed in all but two cases (i.e., 2 out of the 45 entries for which some NIH funding was reported). In the first case, all four grants reported in the full text were missing because they were incorrectly disclosed within the Conflict of Interest (COI) section rather than the funding/acknowledgment sections. In the second case, one out of three reported grants was not retrieved, likely missed by the PubMed indexing algorithm due to non-standard reporting formats (it was reported as R 56-139561 instead of R56 HL139561). To mitigate problems arising from misplaced disclosures like in the first case, we also retrieved information about COIs to identify potential grant IDs. In the remaining 78 cases, PubMed did not retrieve any NIH grants because, correctly, no NIH funding had been reported. Nonetheless, because PubMed began indexing COI statements systematically only in 2017 (U.S. National Library of Medicine, 2017), earlier articles may still be subject to missing data.
+To assess the accuracy of the retrieved NIH funding data, we qualitatively compared the funding and acknowledgement sections of the first entries (i.e., the most recent entries) from the Retraction Watch Database (RWD) (version retrieved in December 2025) with the information from PubMed. This way, we inspected a total of 123 entries for which there was an associated PubMed ID. Using this sample, we detected that while reported grants from non-NIH funding bodies were frequently missing from the PubMed metadata, NIH grants reported in the articles were correctly included in PubMed in all but two cases (i.e., 2 out of the 45 entries for which some NIH funding was reported). In the first case, all four grants reported in the full text were missing because they were incorrectly disclosed within the Conflict of Interest (COI) section rather than the funding/acknowledgment sections. In the second case, one out of three reported grants was not retrieved, likely missed by the PubMed indexing algorithm due to non-standard reporting formats (it was reported as R 56-139561 instead of R56 HL139561). Our pipeline reads only the structured grant list that PubMed records for each article, so grants disclosed exclusively in a COI statement, as in the first case, are not captured; we consider this a limitation, although it affected only 1 of the 45 inspected articles with reported NIH funding. In the remaining 78 cases, PubMed did not retrieve any NIH grants because, correctly, no NIH funding had been reported.
 
-However, importantly, we also observed in this sample that, in 9 out of the 44 entries for which PubMed identified some NIH grant, the PubMed metadata yielded more NIH grant IDs than those explicitly reported in the article funding/acknowledgement sections. This discrepancy likely happened because PubMed/RePORTER also considers information from authors reported internally, e.g., information submitted to the My NCBI tool to fill in the NIH Research Performance Progress Report (RPPR). Therefore, even if authors failed to disclose funding in the article but submitted this information to other platforms, this information becomes available in PubMed/RePORTER. For this reason, we believe that funding data provided by PubMed is more comprehensive than what is reported in the article. Additionally, we observed minor issues regarding duplicate entries, where the same grant appeared several times with varying formats—e.g., 'NCI NIH HHS (R01 CA138409)' and 'NCI NIH HHS (CA138409)', or 'P20RR 15635' and 'P20 RR015635'. To prevent double-counting, we implemented an automated cleaning of duplicates based on numeric suffix matching.
+However, importantly, we also observed in this sample that, in 9 out of the 44 entries for which PubMed identified some NIH grant, the PubMed metadata yielded more NIH grant IDs than those explicitly reported in the article funding/acknowledgement sections. This discrepancy likely happened because PubMed/RePORTER also considers information from authors reported internally, e.g., information submitted to the My NCBI tool to fill in the NIH Research Performance Progress Report (RPPR). Therefore, even if authors failed to disclose funding in the article but submitted this information to other platforms, this information becomes available in PubMed/RePORTER. For this reason, we believe that funding data provided by PubMed is more comprehensive than what is reported in the article. Additionally, we observed minor issues regarding duplicate entries, where the same grant appeared several times with varying formats—e.g., 'NCI NIH HHS (R01 CA138409)' and 'NCI NIH HHS (CA138409)', or 'P20RR 15635' and 'P20 RR015635'. To prevent double-counting, every grant number is normalised to its two-letter Institute/Center code and six-digit serial number (e.g., CA138409, RR015635), and a grant listed several times in the same article is counted once.
 
 After examining this sample, we wanted to determine if PubMed might have poorer retrieval of NIH grants for older cases (although it is also important to note that the number of retractions is much higher in recent publications). Nonetheless, for this reason, but also to further examine the possible issues mentioned above, we randomly selected another 200 entries from the entire sample, ensuring that 100 entries corresponded to articles published before 2005 and the other 100 corresponded to articles published after 2005. After removing the records that lacked an associated PubMed ID, we were finally able to examine 73 and 65 entries from each publication period.
 
-In all cases within this new sample (both before and after 2005), whenever PubMed did not retrieve a grant ID it was because, correctly, no grant ID had been reported in the article either. For the subset of articles published before 2005, PubMed identified at least one NIH grant in 37 entries. Upon inspecting these grants, out of a total of 77 NIH grants IDs that were retrieved by PubMed/74 NIH grants IDs that were explicitly reported in the articles, a total of 6 grants could not be found in RePORTER. Two of these cases not found in RePORTER were published before 1985, which could explain this omission, as RePORTER data only goes back to 1985. In the remaining entries with funding, discrepancies between the number of NIH grant IDs retrieved by PubMed and those reported in the articles were found in only two cases; one because a grant ID was duplicated and in the other cases 2 grant IDs not reported in the text were present in PubMed. After inspecting these cases, we believe it may be a PubMed error since the Fiscal Year was later than the publication of the article. To control these types of potential errors, we excluded grant IDs with fiscal years that post-date the article's publication.
+In all cases within this new sample (both before and after 2005), whenever PubMed did not retrieve a grant ID it was because, correctly, no grant ID had been reported in the article either. For the subset of articles published before 2005, PubMed identified at least one NIH grant in 37 entries. Upon inspecting these grants, out of a total of 77 NIH grants IDs that were retrieved by PubMed/74 NIH grants IDs that were explicitly reported in the articles, a total of 6 grants could not be found in RePORTER. Two of these cases not found in RePORTER were published before 1985, which could explain this omission, as RePORTER data only goes back to 1985. In the remaining entries with funding, discrepancies between the number of NIH grant IDs retrieved by PubMed and those reported in the articles were found in only two cases; one because a grant ID was duplicated and in the other cases 2 grant IDs not reported in the text were present in PubMed. After inspecting these cases, we believe it may be a PubMed error since the Fiscal Year was later than the publication of the article. To control these types of potential errors, we excluded grants whose first funded fiscal year began after the article's publication date (`r comma(n_postpub_links)` article–grant links in `r comma(n_postpub_papers)` articles). Grants first observed in fiscal year 1985, the first year available in ExPORTER, were kept because their actual start date is unknown.
 
 For the subset of articles published after 2005, PubMed retrieved some NIH funding for 21 entries. For these entries, PubMed retrieved a total of 90 NIH grant IDs, while only 43 were reported in the articles. 24 of these discrepancies were due to duplicate grant IDs, an issue easily resolved by deduplicating as previously mentioned. Most of the remaining 23 discrepancies stem from a case where the article only reports 'This work was supported by National Institutes of Health grants' yet PubMed retrieves 14 NIH grant IDs, all of which are linked to one of the authors; we therefore consider this a case where PubMed was more comprehensive than the article itself. Of the remaining 9 discrepant NIH grant IDs, 7 of the grant IDs were also linked to one of the authors, and the other appears to be a PubMed error assigning two placeholder grant IDs (NIA NIH HHS (R99 AG999999); Intramural NIH HHS (Z99 AG999999)), not found in RePORTER. In sum, most discrepancies are due to duplicates that can be resolved or NIH grant IDs that were not reported in the article but are linked to the authors. Spreadsheets with the selected and inspected samples can be found in the ‘Supplementary Materials’ folder of the OSF registration as ‘sample_1.xlsx’ and ‘sample_2.xlsx’ at (<https://osf.io/guq59/>).
 
 ## Automated "Living" Analysis Pipeline
 
-To ensure the findings remain current ("living analysis"), the entire data retrieval, processing, and deployment pipeline was automated using GitHub Actions. A scheduled workflow is triggered weekly (every Sunday at 06:00 UTC) on a cloud-based environment. The automated pipeline executes the following sequential steps: the workflow initializes a Python 3.11 environment to download the latest raw datasets from the Retraction Watch Database and the NIH ExPORTER. It then executes the core data processing scripts (main.py), interacting with the NCBI Entrez API to fetch updated publication metadata. Once the raw data is cleaned, merged, and analyzed, the workflow automatically commits the newly processed CSV files back to the GitHub repository. This ensures transparent data versioning and maintains a historical record of the dataset over time. In the final stage, the workflow provisions an R 4.3 environment, installs the required dashboard dependencies (e.g., shiny, tidyverse, plotly) directly from the Comprehensive R Archive Network (CRAN), and automatically redeploys the updated Shiny web application to shinyapps.io. The project does not need for manual data updates, guaranteeing that the dashboard consistently reflects the most recent retraction and funding information. The online dashboard is accessible at: <https://sandovallentisco.shinyapps.io/nih-retractions/>.
+To ensure the findings remain current ("living analysis"), the entire data retrieval, processing, and publication pipeline was automated using GitHub Actions. A scheduled workflow is triggered weekly (every Sunday at 06:00 UTC) on a cloud-based environment. The workflow initializes a Python 3.11 environment, downloads the latest raw datasets from the Retraction Watch Database and the NIH ExPORTER, and executes the core data processing scripts (main.py), interacting with the NCBI Entrez API to fetch updated publication metadata. It then provisions an R environment that rebuilds the name-collision tables (build_collision_flags.R) and computes every dashboard figure and statistic with the same R code used for this article (R/analysis.R). The newly processed CSV files are committed back to the GitHub repository, which ensures transparent data versioning and maintains a historical record of the dataset over time. Finally, the static online dashboard is rebuilt and published with GitHub Pages. The project does not need manual data updates, guaranteeing that the dashboard consistently reflects the most recent retraction and funding information. The online dashboard is accessible at: <`r dashboard_url`>.
+
+## Funding amounts from NIH ExPORTER
+
+ExPORTER lists every award once per fiscal year as a parent record whose total cost covers the whole award for that year. Multi-project awards (e.g., P01, P30, U19) additionally list one record per component with the component's own cost, which is already included in the parent's total. We therefore counted each award once per fiscal year through its parent record, and added component costs only for awards without a funded parent record. For fiscal years 1985–1999 the project files contain no costs; we took them from the companion funding files, linking each project record to its own cost record through the application and sub-project identifiers. A grant's total award is the sum of these yearly amounts over all fiscal years available in ExPORTER (1985–`r latest_fiscal_year`). The same rules were applied to build each investigator's yearly funding history for the author-consequences analysis: every record contributes its own amount, and an investigator who is principal investigator of a parent record is credited with the parent amount only, since it already includes the components they lead.
 
 ## Estimating the direct cost of NIH-funded retracted articles
 
-We quantify the direct cost in different ways. First, we calculate the *attributed cost* dividing each grant total award by the number of publications produced under that grant and assigns the corresponding share to the retracted paper. This represents the fraction of the grant money that produced a specific retracted paper. We also calculated the money associated with retracted papers directly awarded to researchers in personal grants (i.e., excluding institutional center and infrastructure grants). For this, we first calculate the total award of unique grants (de-duplicating repeated grants to prevent double-counting). Then, to separate grants awarded to an investigator from those awarded to an institution, we use the NIH activity code (e.g., R01, P30, U01). This code is present in the raw 'Funding_Info' text (e.g., NCI NIH HHS (R01 CA203737)) in FINAL_Retractions_Costs_and_Pubs.csv. We extract it with a regular expression that captures the three components of a grant number (i.e., activity code, Institute/Center abbreviation, and serial number) allowing the activity code to be either separated from or concatenated with the ID (e.g., U19AI057229, 5P50CA101942). For grants whose code is not recoverable from 'Funding_Info', we fall back to the full grant numbers stored in the author–funding file (field 'Grant_ID', e.g., K08HL086671, in Author_Funding_Matches.csv). Together these sources assign an activity code to approximately 95% of the unique-grant dollars.
+We quantify the direct cost in different ways. First, we calculate the *attributed cost*: each grant's total award is divided by the number of publications produced under that grant (the number of PubMed records listing the grant), and the corresponding share is assigned to the retracted paper. When a paper cites several grants, its attributed cost is the sum of its shares of each grant, as in the previous benchmark [@stern2014]. This represents the fraction of the grant money that produced a specific retracted paper. Grants with no PubMed-indexed publication (n = `r n_grants_zero_pubs`) cannot be apportioned and were left out. We also calculated the money associated with retracted papers directly awarded to researchers in personal grants (i.e., excluding institutional center and infrastructure grants). For this, we first calculate the total award of unique grants (de-duplicating repeated grants to prevent double-counting). Then, to separate grants awarded to an investigator from those awarded to an institution, we use the NIH activity code (e.g., R01, P30, U01). This code is present in the raw 'Funding_Info' text (e.g., NCI NIH HHS (R01 CA203737)) in FINAL_Retractions_Costs_and_Pubs.csv. We extract it with a regular expression that captures the three components of a grant number (i.e., activity code, Institute/Center abbreviation, and serial number) allowing the activity code to be either separated from or concatenated with the ID (e.g., U19AI057229, 5P50CA101942). For grants whose code is not recoverable from 'Funding_Info', we fall back to the full grant numbers stored in the author–funding file (field 'Grant_ID', e.g., K08HL086671, in Author_Funding_Matches.csv). Together these sources assign an activity code to approximately `r sprintf("%.0f%%", pct_dollars_coded)` of the unique-grant dollars.
 
-We label a grant as directly awarded to the investigator ("personal") if its activity code is a research, career-development, or fellowship grant (i.e., codes beginning with R, K or F) or one of the NIH Director's high-risk personal awards (DP1 Pioneer, DP2 New Innovator, DP5 Early Independence). Within the R-, K- and F-series we exclude mechanisms that are not awarded to fund an individual investigator's own research, namely institutional career/training mechanisms (K12, KL2), SBIR/STTR awards to companies (R41–R44), and institutional R-series mechanisms; resource grants (R24), education grants (R25), and linked research project awards (RL1). All remaining mechanisms are treated as institutional: center grants (P30, P50, P20, P60, P40, P51, P41), clinical-research centers (M01, UL1), institutional training grants (T-series), shared instrumentation and construction (S10, G-, C06), cooperative agreements (U01, U54, U2C, U19, …; we exclude U01 because, although some fund a single investigator, others are large multi-site consortia that behave more like program or institutional grants), and resource grants from the former National Center for Research Resources (Institute/Center code "RR"). Program-project grants (P01) span several sub-projects and cores across multiple investigators and are treated as institutional here. Grants whose activity code could not be recovered are conservatively not counted as personal.
+We label a grant as directly awarded to the investigator ("personal") if its activity code is a research, career-development, or fellowship grant (i.e., codes beginning with R, K or F) or one of the NIH Director's high-risk personal awards (DP1 Pioneer, DP2 New Innovator, DP5 Early Independence). Within the R-, K- and F-series we exclude mechanisms that are not awarded to fund an individual investigator's own research, namely institutional career/training mechanisms (K12, KL2), SBIR/STTR awards to companies (R41–R44), and institutional R-series mechanisms; resource grants (R24), education grants (R25), and linked research project awards (RL1). All remaining mechanisms are treated as institutional: center grants (P30, P50, P20, P60, P40, P51, P41), clinical-research centers (M01, UL1), institutional training grants (T-series), shared instrumentation and construction (S10, G-, C06), cooperative agreements (U01, U54, U2C, U19, …; we exclude U01 because, although some fund a single investigator, others are large multi-site consortia that behave more like program or institutional grants), and resource grants from the former National Center for Research Resources (Institute/Center code "RR"). Program-project grants (P01) span several sub-projects and cores across multiple investigators and are treated as institutional here. Grants whose activity code could not be recovered are conservatively not counted as personal. A personal grant is attributed to a retracted author only when the first or last author of the same retracted paper that cites the grant is its principal investigator, after the name-collision correction described below.
 
 ### Inflation adjustment
 
@@ -190,58 +68,28 @@ To account for inflation, the attributed cost of each retracted article was adju
 
 Because a grant award spans several years, there is no single base year to which it can be deflated. For this reason, we assign each grant a representative inflation multiplier equal to the mean of the multipliers of the papers that cite it (each paper's multiplier is taken from its publication year).
 
-```{r}
-#| echo: true
-#| include: false
-#| label: supp-cost-grant-measures
+### Sensitivity of the attributed cost to grants with few publications
 
-dollar_short <- scales::label_dollar(accuracy = 0.01, scale_cut = scales::cut_short_scale())
-cpi_year     <- max(annual_cpi$Fiscal_Year, na.rm = TRUE)
-nih_papers   <- df_papers %>% filter(!is.na(Total_NIH_Funding_Cost) & Total_NIH_Funding_Cost > 0)
+Because each paper's share is inversely proportional to the number of publications of the grant, a grant with very few PubMed-indexed publications assigns a large share of its award to each of them. The table below repeats the attributed-cost calculation excluding grants with fewer than 5 or fewer than 10 publications.
 
-# (ii) Unique-grant award (no double counting), with a per-grant CPI multiplier.
-# Funding_Info_cleaned (grant IDs) and Individual_NIH_Grant_Costs (awards) are ";"-separated
-# and aligned by position; we pair them, then take each grant's award once (first()).
-grant_costs <- nih_papers %>%
-  transmute(mult = Inflation_Multiplier,
-            pair = map2(str_split(Funding_Info_cleaned, ";"),
-                        str_split(Individual_NIH_Grant_Costs, ";"),
-                        ~ tibble(grant = str_trim(.x), gcost = as.numeric(str_trim(.y))))) %>%
-  unnest(pair) %>%
-  filter(!is.na(grant), grant != "", !is.na(gcost)) %>%
-  group_by(grant) %>%
-  summarise(gcost = first(gcost), mult = mean(mult, na.rm = TRUE), .groups = "drop")
-mult_fallback <- mean(grant_costs$mult[is.finite(grant_costs$mult)])
-grant_costs   <- grant_costs %>% mutate(mult = ifelse(is.finite(mult), mult, mult_fallback))
-n_unique_grants          <- nrow(grant_costs)
-total_cost_unique_grants <- sum(grant_costs$gcost)
+```{r cost-sensitivity}
+# Attributed cost when grants with fewer than `min_pubs` PubMed papers are left out.
+cost_sensitivity <- tibble(min_pubs = c(1, 5, 10)) %>%                    # 1 = main analysis
+  mutate(costs = map(min_pubs, attributed_costs)) %>%                     # one paper table per threshold
+  mutate(papers   = map_int(costs, nrow),                                 # papers with an attributed cost
+         total    = map_dbl(costs, \(d) sum(d$attributed_cost_adjusted, na.rm = TRUE)),  # cpi_year $
+         nominal  = map_dbl(costs, \(d) sum(d$attributed_cost_raw)),      # nominal $
+         mean_adj = map_dbl(costs, \(d) mean(d$attributed_cost_adjusted, na.rm = TRUE)))  # mean per paper
 
-# (iii) Recover each grant's activity code: from Funding_Info, with the authors file as
-# fallback. The regex captures activity code | IC (2 letters) | serial, with the space
-# between code and ID optional (handles concatenated forms like "U19AI057229").
-code_pat <- "([A-Z][A-Z0-9]{2})\\s*([A-Z]{2})([0-9]{4,})"
-fi_map <- nih_papers %>%
-  transmute(m = str_match_all(Funding_Info, code_pat)) %>%
-  mutate(p = map(m, ~ tibble(grant = paste0(.x[, 3], .x[, 4]), act = .x[, 2]))) %>%
-  select(p) %>% unnest(p) %>%
-  distinct(grant, act) %>% group_by(grant) %>% summarise(act_fi = first(act), .groups = "drop")
-au_map <- df_authors %>%
-  transmute(m = str_match(Grant_ID, code_pat)) %>%
-  transmute(grant = paste0(m[, 3], m[, 4]), act = m[, 2]) %>%
-  filter(!is.na(act)) %>% distinct(grant, act) %>%
-  group_by(grant) %>% summarise(act_au = first(act), .groups = "drop")
-
-# Classify ("personal" = R/K/F + Director's awards DP1/DP2/DP5; institutional otherwise, also
-# excluding institutional R-series R24/R25/RL1 and U01 cooperative agreements) and sum nominal + adjusted.
-grants_typed <- grant_costs %>%
-  left_join(fi_map, by = "grant") %>% left_join(au_map, by = "grant") %>%
-  mutate(activity = toupper(coalesce(act_fi, act_au)),
-         personal = coalesce((str_detect(activity, "^[RKF]") &
-                              !activity %in% c("K12", "KL2", "R24", "R25", "R41", "R42", "R43", "R44", "RL1")) |
-                             activity %in% c("DP1", "DP2", "DP5"), FALSE))
-total_cost_personal     <- sum(grants_typed$gcost[grants_typed$personal])
-total_cost_personal_adj <- sum((grants_typed$gcost * grants_typed$mult)[grants_typed$personal])
-pct_personal_of_grants  <- total_cost_personal / total_cost_unique_grants * 100
+cost_sensitivity %>%
+  transmute(`Grants included` = c("All grants with ≥1 publication (main analysis)",
+                                  "Grants with ≥5 publications", "Grants with ≥10 publications"),
+            `Articles` = comma(papers),
+            `Total (nominal)` = dollar(nominal, scale = 1e-6, accuracy = 1, suffix = "M"),
+            !!paste0("Total (", cpi_year, " $)") := dollar(total, scale = 1e-6, accuracy = 1, suffix = "M"),
+            !!paste0("Mean per article (", cpi_year, " $)") := dollar(mean_adj, accuracy = 1)) %>%
+  knitr::kable(align = "lrrrr",
+               caption = "Attributed direct cost of NIH-funded retracted articles when grants with few PubMed-indexed publications are excluded.")
 ```
 
 ## Same name correction in the author-consequences analysis
@@ -252,50 +100,22 @@ To address this, we used the NIH ExPORTER project files, in which every project 
 
 To identify whether any of the attributed funding can be tied to the real retracted researcher, we used institutional affiliation. For each attributed grant we compared its awardee institution (`ORG_NAME`) against the institution listed on the author's retracted paper. Institutions were matched leniently: each string was upper-cased and reduced to its distinctive tokens (words longer than three characters, excluding generic terms such as "university", "hospital" or "center"), and a grant was deemed to match the paper when the two shared at least one such token (e.g. the paper affiliation "Dana-Farber Cancer Institute, Harvard Medical School" matches the grant awardee "DANA-FARBER CANCER INSTITUTE").
 
-We then used this match to clean the attribution at the level of individual grants rather than whole authors. For each collision author we identified the real person's `PI_ID`(s) as those holding at least one institution-matching grant, and retained only the grants belonging to that `PI_ID`, discarding the grants of the same-named others. Because a `PI_ID` is stable when a researcher changes institution, this keeps the real author's entire funding trajectory, including grants they later held at other institutions; matching grants by institution alone would instead penalise legitimate institution moves. Authors whose name does not collide keep all of their grants. A collision author with no institution-matching grant has no identifiable real `PI_ID`, contributes no attributable funding, and therefore leaves the cohort. This grant-level correction is the one used in the main text.
+We then used this match to clean the attribution at the level of individual grants rather than whole authors. For each collision author we identified the real person's `PI_ID`(s) as those holding at least one institution-matching grant, and retained only the grants belonging to that `PI_ID`, discarding the grants of the same-named others. Because a `PI_ID` is stable when a researcher changes institution, this keeps the real author's entire funding trajectory, including grants they later held at other institutions; matching grants by institution alone would instead penalise legitimate institution moves. Authors whose name does not collide keep all of their grants. A collision author with no institution-matching grant has no identifiable real `PI_ID`, contributes no attributable funding, and therefore leaves the cohort. This grant-level correction is the one used in the main text. Both specifications below use the cohort of the main text: authors whose first retraction occurred between `r earliest_retraction_year` and `r retraction_cutoff_year`, so that the three years before and after it are observable.
 
 ```{r collision-sensitivity}
-# Reproduce the consequences cohort (matching policy_analysis.qmd) and compute the pre/post
-# statistics under three collision-handling rules, to show how the result depends on the
-# correction. Flags/keep tables come from build_collision_flags.R (see provenance there).
-ca <- read_csv(authors_file, show_col_types = FALSE)
-ca_ret <- ca %>% group_by(Original_Author_Name) %>%
-  summarise(First_Retraction_Year = min(Retraction_Year, na.rm = TRUE), .groups = "drop")
-grant_keep <- read_csv(grant_keep_file, show_col_types = FALSE)
-cutoff <- max(ca$Fiscal_Year, na.rm = TRUE) - 3
+# Same summaries as the main text, without and with the name-collision correction.
+uncorrected <- summarise_authors(author_grant_years(collision_filter = FALSE))  # every same-name grant
+coll_sens <- tibble(
+  Specification = c("Full cohort (no correction)", "Grant-level by PI_ID (main analysis)"),
+  result        = list(uncorrected, full_cohort)                         # summarise_authors() outputs
+) %>%
+  mutate(N    = map_int(result, "n_authors"),                            # authors in the cohort
+         Pre  = map_dbl(result, "median_pre"),                           # median $/year before
+         Post = map_dbl(result, "median_post"),                          # median $/year after
+         Pct  = map_dbl(result, "pct_change"),                           # % change in the median
+         p    = map_dbl(result, \(r) r$funding_test$p.value),            # paired Wilcoxon p-value
+         Lost = map_dbl(result, "lost_all_pct"))                         # % of funded authors losing all
 
-# Build the consequences cohort; optionally apply the grant-level PI_ID collision filter.
-make_cohort <- function(grant_filter = FALSE) {
-  d <- ca %>% left_join(ca_ret, by = "Original_Author_Name") %>%
-    mutate(diff_retracted = Fiscal_Year - First_Retraction_Year)
-  if (grant_filter) d <- d %>% left_join(grant_keep, by = c("Original_Author_Name", "Grant_ID")) %>%
-    filter(coalesce(keep_consequences, TRUE))
-  d %>% distinct(Original_Author_Name, First_Retraction_Year, Grant_ID, Fiscal_Year, Funding_Amount, diff_retracted) %>%
-    left_join(annual_cpi, by = "Fiscal_Year") %>%
-    mutate(Funding_Adjusted = Funding_Amount * Inflation_Multiplier) %>%
-    filter(First_Retraction_Year <= cutoff)
-}
-ca_cohort    <- make_cohort(FALSE)   # no correction
-ca_cohort_gl <- make_cohort(TRUE)    # grant-level PI_ID filter (main)
-
-coll_stat <- function(coh) {
-  pd <- coh %>% filter(diff_retracted >= -3 & diff_retracted <= 3 & diff_retracted != 0) %>%
-    mutate(Period = ifelse(diff_retracted < 0, "Pre", "Post")) %>%
-    group_by(Original_Author_Name, Period) %>%
-    summarise(AF = sum(Funding_Adjusted, na.rm = TRUE) / 3, .groups = "drop") %>%
-    pivot_wider(names_from = Period, values_from = AF, values_fill = 0)
-  full <- coh %>% distinct(Original_Author_Name) %>% left_join(pd, by = "Original_Author_Name") %>%
-    mutate(across(c(Pre, Post), ~ ifelse(is.na(.x), 0, .x)))
-  p <- wilcox.test(full$Pre, full$Post, paired = TRUE, exact = FALSE)$p.value
-  tibble(N = nrow(full), Pre = median(full$Pre), Post = median(full$Post),
-         Pct = (median(full$Post) - median(full$Pre)) / median(full$Pre) * 100,
-         p = p, Lost = sum(full$Pre > 0 & full$Post == 0) / sum(full$Pre > 0) * 100)
-}
-coll_sens <- bind_rows(
-  coll_stat(ca_cohort)    %>% mutate(Specification = "Full cohort (no correction)"),
-  coll_stat(ca_cohort_gl) %>% mutate(Specification = "Grant-level by PI_ID (main analysis)")
-)
-fmt_p2 <- function(p) ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))
 coll_sens %>%
   transmute(Specification, `Authors (N)` = comma(N),
             `Median pre` = dollar(Pre, accuracy = 1), `Median post` = dollar(Post, accuracy = 1),
@@ -314,76 +134,78 @@ The two rows contrast the uncorrected cohort with the grant-level `PI_ID` correc
 The corrected cohort-wide median falls by about `r sprintf("%.0f%%", abs(coll_sens$Pct[2]))`, but this reflects mainly an increase in the share of authors with no NIH funding rather than a uniform reduction across the cohort. The figure below shows the per-author annual funding before and after retraction. For the full cohort the two distributions, and their means, are very similar; the change is concentrated in the median. For authors with more than one retracted paper, the whole distribution, including the mean, shifts downward.
 
 ```{r fig.cap="Distribution of per-author annual NIH funding in the three years before (green) and after (orange) retraction, after the grant-level collision correction, for authors with non-zero funding (kernel density on a log scale; zero-funding authors are omitted from the curve but their share is annotated in each panel).", fig.height=5, fig.width=12, dpi=300}
-# Per-author pre/post annual funding (grant-level cohort), for the full cohort and the
-# >1-retraction subgroup. Density of FUNDED authors on a log scale, with the median (solid)
-# and mean (dashed) of each period as vertical lines, and the share at zero annotated. Built
-# on ca / ca_cohort_gl from the collision-sensitivity chunk above.
-.num_ret <- ca %>% group_by(Original_Author_Name) %>% summarise(Num = n_distinct(Record_ID), .groups = "drop")
-.pp <- ca_cohort_gl %>%
-  filter(diff_retracted >= -3, diff_retracted <= 3, diff_retracted != 0) %>%
-  mutate(Period = ifelse(diff_retracted < 0, "Pre", "Post")) %>%
-  group_by(Original_Author_Name, Period) %>%
-  summarise(AF = sum(Funding_Adjusted, na.rm = TRUE) / 3, .groups = "drop") %>%
-  pivot_wider(names_from = Period, values_from = AF, values_fill = 0)
-.auth <- ca_cohort_gl %>% distinct(Original_Author_Name) %>%
-  left_join(.pp, by = "Original_Author_Name") %>%
-  mutate(across(c(Pre, Post), ~ coalesce(.x, 0))) %>%
-  left_join(.num_ret, by = "Original_Author_Name")
-.gl1 <- sprintf("All retracted authors (N = %s)", comma(nrow(.auth)))
-.gl2 <- sprintf("Authors with >1 retracted paper (N = %s)", comma(sum(.auth$Num > 1)))
-.dens <- bind_rows(.auth %>% mutate(Group = .gl1),
-                   .auth %>% filter(Num > 1) %>% mutate(Group = .gl2)) %>%
-  mutate(Group = factor(Group, levels = c(.gl1, .gl2))) %>%
-  pivot_longer(c(Pre, Post), names_to = "Period", values_to = "Funding") %>%
-  mutate(Period = factor(Period, levels = c("Pre", "Post"),
+# Per-author mean annual funding before and after retraction, for the two groups of the main text.
+group_all   <- sprintf("All retracted authors (N = %s)", comma(full_cohort$n_authors))
+group_multi <- sprintf("Authors with >1 retracted paper (N = %s)", comma(multi_retraction$n_authors))
+
+funding_long <- bind_rows(
+  mutate(full_cohort$per_author,      Group = group_all),                # every cohort author
+  mutate(multi_retraction$per_author, Group = group_multi)               # the >1-retraction subgroup
+) %>%
+  mutate(Group = factor(Group, levels = c(group_all, group_multi))) %>%  # panel order
+  pivot_longer(c(Annual_Funding_Pre, Annual_Funding_Post),               # one row per author and period
+               names_to = "Period", values_to = "Funding") %>%
+  mutate(Period = factor(Period, levels = c("Annual_Funding_Pre", "Annual_Funding_Post"),
                          labels = c("Pre-retraction", "Post-retraction")))
-.stats <- .dens %>% group_by(Group, Period) %>%
-  summarise(med = median(Funding), mn = mean(Funding), .groups = "drop") %>%
-  mutate(lmed = log10(med), lmn = log10(mn))
-# Long form so line type (median = solid, mean = dashed) can be mapped to a legend.
-.lines <- .stats %>% select(Group, Period, Median = lmed, Mean = lmn) %>%
-  pivot_longer(c(Median, Mean), names_to = "Stat", values_to = "lx") %>%
-  mutate(Stat = factor(Stat, levels = c("Median", "Mean")))
-# Value labels for the lines, kept only where a label does not overlap another (>0.16 in log10).
-.lbl <- function(x) ifelse(x >= 1e6, paste0("$", round(x / 1e6, 1), "M"), paste0("$", round(x / 1e3), "K"))
-.vlab <- .stats %>% select(Group, Period, Median = med, Mean = mn) %>%
-  pivot_longer(c(Median, Mean), names_to = "Stat", values_to = "val") %>%
-  mutate(lx = log10(val), txt = .lbl(val)) %>%
+
+funded_long <- funding_long %>%
+  filter(Funding > 0) %>%                                                # density of FUNDED authors only
+  mutate(log_funding = log10(Funding))                                   # log10 dollars on the x axis
+
+# Median and mean of each group and period (computed over ALL authors, zeros included).
+period_stats <- funding_long %>%
+  group_by(Group, Period) %>%
+  summarise(Median = median(Funding), Mean = mean(Funding),
+            pct_zero = mean(Funding == 0) * 100,                         # share with $0 funding
+            .groups = "drop")
+
+# Vertical reference lines: median (solid) and mean (dashed).
+stat_lines <- period_stats %>%
+  pivot_longer(c(Median, Mean), names_to = "Stat", values_to = "value") %>%
+  mutate(Stat = factor(Stat, levels = c("Median", "Mean")),
+         x = log10(value))                                               # same log scale as the curves
+
+# Value labels for the lines, kept only where they do not overlap another label (> 0.16 in log10).
+short_dollar <- function(x) if_else(x >= 1e6, paste0("$", round(x / 1e6, 1), "M"),
+                                    paste0("$", round(x / 1e3), "K"))
+line_labels <- stat_lines %>%
+  mutate(label = short_dollar(value)) %>%
   group_by(Group) %>%
-  mutate(keep = vapply(seq_along(lx), function(i) min(abs(lx[-i] - lx[i])) > 0.16, logical(1))) %>%
-  ungroup() %>% filter(keep)
-.zlab <- .dens %>% group_by(Group, Period) %>% summarise(pz = mean(Funding == 0) * 100, .groups = "drop") %>%
-  pivot_wider(names_from = Period, values_from = pz) %>%
-  mutate(lab = sprintf("$0 funding: %.0f%% pre, %.0f%% post", `Pre-retraction`, `Post-retraction`))
-.fcols <- c("Pre-retraction" = "#00716f", "Post-retraction" = "#d16b2a")
-# Reserve a clean band at the top of each panel for the annotations: cap the median/mean
-# reference lines just below it (geom_segment instead of a full-height geom_vline) so that no
-# label ($0-funding share or the $-value labels) ever sits on top of a line. The y-scale is
-# shared across facets, so a single global density peak determines the band.
-.ymax <- max(ggplot_build(
-  ggplot(.dens %>% filter(Funding > 0) %>% mutate(lF = log10(Funding)),
-         aes(lF, color = Period)) + geom_density(adjust = 1.1) + facet_wrap(~ Group)
-)$data[[1]]$y, na.rm = TRUE)
-.lines <- .lines %>% mutate(y0 = 0, y1 = .ymax * 0.82)   # lines stop below the label band
-.vlab  <- .vlab  %>% mutate(yt = .ymax * 1.00)           # $-value labels: top row
-.zlab  <- .zlab  %>% mutate(yt = .ymax * 0.90)           # $0-funding share: row just below
-ggplot(.dens %>% filter(Funding > 0) %>% mutate(lF = log10(Funding)),
-       aes(lF, fill = Period, color = Period)) +
-  geom_density(alpha = 0.28, linewidth = 0.7, adjust = 1.1) +
-  geom_segment(data = .lines, aes(x = lx, xend = lx, y = y0, yend = y1, color = Period, linetype = Stat),
-               linewidth = 0.9, inherit.aes = FALSE) +
-  geom_text(data = .vlab, aes(x = lx, y = yt, label = txt, color = Period), inherit.aes = FALSE,
-            vjust = 1, size = 3.6, show.legend = FALSE) +
-  geom_text(data = .zlab, aes(x = log10(1100), y = yt, label = lab), inherit.aes = FALSE,
-            hjust = 0, vjust = 1, size = 3.8, color = "gray35") +
+  mutate(keep = map_lgl(seq_along(x), \(i) min(abs(x[-i] - x[i])) > 0.16)) %>%
+  ungroup() %>%
+  filter(keep)
+
+zero_labels <- period_stats %>%
+  select(Group, Period, pct_zero) %>%
+  pivot_wider(names_from = Period, values_from = pct_zero) %>%          # pre and post side by side
+  mutate(label = sprintf("$0 funding: %.0f%% pre, %.0f%% post",
+                         `Pre-retraction`, `Post-retraction`))
+
+# Height of the tallest density curve, to reserve a band for the labels above the lines.
+y_top <- ggplot_build(ggplot(funded_long, aes(log_funding, color = Period)) +
+                        geom_density(adjust = 1.1) + facet_wrap(~ Group))$data[[1]]$y %>%
+  max(na.rm = TRUE)
+
+period_colors <- c("Pre-retraction" = "#00716f", "Post-retraction" = "#d16b2a")
+
+ggplot(funded_long, aes(log_funding, fill = Period, color = Period)) +
+  geom_density(alpha = 0.28, linewidth = 0.7, adjust = 1.1) +            # smoothed distribution
+  geom_segment(data = stat_lines,                                        # median / mean lines...
+               aes(x = x, xend = x, y = 0, yend = y_top * 0.82, color = Period, linetype = Stat),
+               linewidth = 0.9, inherit.aes = FALSE) +                    # ...stopping below the labels
+  geom_text(data = line_labels, aes(x = x, y = y_top, label = label, color = Period),
+            inherit.aes = FALSE, vjust = 1, size = 3.6, show.legend = FALSE) +  # $ value of each line
+  geom_text(data = zero_labels, aes(x = log10(1100), y = y_top * 0.90, label = label),
+            inherit.aes = FALSE, hjust = 0, vjust = 1, size = 3.8, color = "gray35") +  # share at $0
   scale_x_continuous(breaks = log10(c(1e3, 1e4, 1e5, 1e6, 1e7)),
                      labels = c("$1K", "$10K", "$100K", "$1M", "$10M")) +
-  scale_fill_manual(values = .fcols) + scale_color_manual(values = .fcols) +
+  scale_fill_manual(values = period_colors) +
+  scale_color_manual(values = period_colors) +
   scale_linetype_manual(values = c("Median" = "solid", "Mean" = "dashed")) +
-  guides(fill = guide_legend(override.aes = list(linetype = 0)),
+  guides(fill = guide_legend(override.aes = list(linetype = 0)),         # legend: colours...
          color = "none",
-         linetype = guide_legend(override.aes = list(color = "gray30"))) +
-  coord_cartesian(xlim = log10(c(900, 2e7))) +
+         linetype = guide_legend(override.aes = list(color = "gray30"))) +  # ...and line types
+  coord_cartesian(xlim = log10(c(900, 2e7))) +                           # $900 to $20M
   facet_wrap(~ Group) +
   labs(x = "Annual NIH funding per author (log scale)", y = "Density",
        fill = NULL, color = NULL, linetype = NULL) +
@@ -393,39 +215,20 @@ ggplot(.dens %>% filter(Funding > 0) %>% mutate(lF = log10(Funding)),
 ```
 
 ```{r fig.cap="Retraction reasons by funding source, grouped into broad categories.", fig.height=4.5, fig.width=12, dpi=300}
-# Map each raw reason label to its broad category (reason_clusters, defined in setup) so this
-# figure is congruent with the reason-by-funding-source table. inner_join drops labels that
-# belong to no category (including the procedural/administrative meta-reasons).
-reason_cat_map <- tibble(
-  Reason   = unlist(reason_clusters, use.names = FALSE),
-  Category = rep(names(reason_clusters), lengths(reason_clusters))
-)
+# Number of papers listing each broad reason category, stacked by funding status.
+category_order <- paper_reasons %>% count(Category, sort = TRUE) %>% pull(Category)  # largest first
 
-reasons_cat_data <- df_papers %>%
-  mutate(Paper_ID = row_number(),
-         Funding_Status = ifelse(!is.na(Total_NIH_Funding_Cost) & Total_NIH_Funding_Cost > 0,
-                                 "NIH Funded", "Not NIH Funded / Other")) %>%
-  select(Paper_ID, Funding_Status, Reason) %>%
-  drop_na(Reason) %>% separate_rows(Reason, sep = ";") %>% mutate(Reason = str_trim(Reason)) %>%
-  inner_join(reason_cat_map, by = "Reason") %>%
-  distinct(Paper_ID, Category, Funding_Status)
-
-cat_order <- reasons_cat_data %>% count(Category, sort = TRUE) %>% pull(Category)
-
-p_reasons <- reasons_cat_data %>%
-  mutate(Category = factor(Category, levels = rev(cat_order))) %>%
-  rename(`Funding Status` = Funding_Status) %>%
-  count(Category, `Funding Status`, name = "No. of articles") %>%
-  ggplot(aes(x = Category, y = `No. of articles`, fill = `Funding Status`)) +
-  geom_col(color = "white", position = "stack") + coord_flip() +
-  scale_fill_manual(values = corporate_colors) + labs(x = "", y = "No. of articles") + dashboard_theme +
-  theme(
-    panel.grid.major.y = element_blank(),
-    panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
-    axis.text.y = element_text(size = 13)
-  )
-
-print(p_reasons)
+paper_reasons %>%
+  count(Category, Funding_Status, name = "n") %>%                         # papers per category and group
+  mutate(Category = factor(Category, levels = rev(category_order))) %>%   # largest at the top
+  ggplot(aes(x = n, y = Category, fill = Funding_Status)) +
+  geom_col(color = "white", position = "stack") +                         # horizontal stacked bars
+  scale_fill_manual(values = corporate_colors) +
+  labs(x = "No. of articles", y = NULL) +
+  dashboard_theme +
+  theme(panel.grid.major.y = element_blank(),
+        panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
+        axis.text.y = element_text(size = 13))
 ```
 
 ## Top retraction reasons by funding source and time-to-retraction
@@ -433,148 +236,64 @@ print(p_reasons)
 NIH-funded and non-NIH-funded retracted papers differ systematically in why they are retracted, and these reasons differ in how quickly they are acted on, which accounts for much of the longer time-to-retraction of NIH-funded papers reported in the main analysis. NIH-funded papers are concentrated in data- and image-fabrication/manipulation and in formal misconduct investigations, which surface late (through image forensics and institutional or ORI investigations) and take years to resolve; non-NIH papers are more often retracted for plagiarism and paper mills, which are acted on much faster. The table below shows, for each broad reason category, the share of papers in each funding group whose retraction notice lists such a reason, together with the median time-to-retraction for papers with that reason.
 
 ```{r}
-dpf <- df_papers %>%
-  mutate(Funding_Status = ifelse(!is.na(Total_NIH_Funding_Cost) & Total_NIH_Funding_Cost > 0,
-                                 "NIH-funded", "Not NIH-funded"),
-         Paper_ID = row_number())
-
-# Broad reason categories (reason_clusters) are defined once in the setup chunk and shared
-# with the reasons figure above so the two are congruent. A paper may list several reasons,
-# so categories are not mutually exclusive and the percentage columns do not sum to 100.
-
-# One row per (paper, reason)
-pr <- dpf %>% select(Paper_ID, Funding_Status, retraction_lag, Reason) %>%
-  separate_rows(Reason, sep = ";") %>% mutate(Reason = str_trim(Reason)) %>% filter(Reason != "")
-n_nih <- sum(dpf$Funding_Status == "NIH-funded")
-n_oth <- sum(dpf$Funding_Status == "Not NIH-funded")
-
-reason_tbl <- lapply(names(reason_clusters), function(name) {
-  flagged <- pr %>% filter(Reason %in% reason_clusters[[name]]) %>% distinct(Paper_ID) %>% pull(Paper_ID)
-  d <- dpf %>% mutate(flag = Paper_ID %in% flagged)
-  lagv <- d %>% filter(flag, !is.na(retraction_lag), retraction_lag >= 0) %>% pull(retraction_lag)
-  data.frame(check.names = FALSE,
-    `Retraction reason`   = name,
-    `% of NIH-funded`     = sprintf("%.1f%%", 100 * mean(d$flag[d$Funding_Status == "NIH-funded"])),
-    `% of non-NIH-funded` = sprintf("%.1f%%", 100 * mean(d$flag[d$Funding_Status == "Not NIH-funded"])),
-    `Median lag (years)`  = if (length(lagv) > 0) as.character(median(lagv)) else "-")
-}) %>% bind_rows()
-
-knitr::kable(reason_tbl, align = c("l", "r", "r", "r"),
-  caption = sprintf("Retraction reasons by funding source and their median time-to-retraction.",
-                    comma(n_nih), comma(n_oth)))
+# % of each funding group listing each category, and the category's median lag (both groups).
+reason_table %>%
+  select(Category, Funding_Status, pct, median_lag) %>%
+  pivot_wider(names_from = Funding_Status, values_from = pct, values_fill = 0) %>%  # one row per category
+  mutate(Category = factor(Category, levels = names(reason_clusters))) %>%         # order of the definitions
+  arrange(Category) %>%
+  transmute(`Retraction reason`   = as.character(Category),
+            `% of NIH-funded`     = sprintf("%.1f%%", `NIH Funded`),
+            `% of non-NIH-funded` = sprintf("%.1f%%", `Not NIH Funded`),
+            `Median lag (years)`  = as.character(median_lag)) %>%
+  knitr::kable(align = c("l", "r", "r", "r"),
+               caption = sprintf("Retraction reasons by funding source (%s NIH-funded and %s non-NIH-funded articles) and their median time-to-retraction.",
+                                 comma(nih_articles), comma(total_articles - nih_articles)))
 ```
 
-The categories are our own aggregations of the raw Retraction Watch Database reason labels, grouping the most frequent substantive reasons into six broad mechanisms. Because a single retraction notice can list several labels, the categories are not mutually exclusive; and because the database uses many fine-grained labels, the categories do not capture every label; some substantive labels (e.g., research-ethics and consent, authorship, or referencing/attribution issues) fall outside the six categories. Procedural and administrative reasons (e.g., Investigation by Journal/Publisher) and notice-status labels (Notice – Limited or No Information; Date of Article and/or Notice Unknown; Upgrade/Update of Prior Notice(s); Removed; Notice – Unable to Access via current resources) are not included, as they describe the retraction process or notice status rather than a substantive cause. 
+The categories are our own aggregations of the raw Retraction Watch Database reason labels, grouping the most frequent substantive reasons into six broad mechanisms. Because a single retraction notice can list several labels, the categories are not mutually exclusive; and because the database uses many fine-grained labels, the categories do not capture every label; some substantive labels (e.g., research-ethics and consent, authorship, or referencing/attribution issues) fall outside the six categories. Procedural and administrative reasons (e.g., Investigation by Journal/Publisher) and notice-status labels (Notice – Limited or No Information; Date of Article and/or Notice Unknown; Upgrade/Update of Prior Notice(s); Removed; Notice – Unable to Access via current resources) are not included, as they describe the retraction process or notice status rather than a substantive cause.
 
 Each category groups the following raw labels — *Data & image fabrication / manipulation*: Duplication of/in Image; Manipulation of Images; Falsification/Fabrication of Image; Concerns/Issues about Image; Plagiarism of Image; Unreliable Image; Falsification/Fabrication of Data; Falsification/Fabrication of Results. *Formal misconduct investigation*: Investigation by Company/Institution; Investigation by ORI; Investigation by Third Party; Misconduct - Official Investigation(s) and/or Finding(s); Misconduct by Author. *Reliability / reproducibility concerns*: Unreliable Results and/or Conclusions; Unreliable Data; Concerns/Issues about Data; Concerns/Issues about Results and/or Conclusions; Results Not Reproducible; Original Data and/or Images not Provided and/or not Available. *Plagiarism / duplicate publication*: Plagiarism of/in Article; Plagiarism of Text; Plagiarism of Data; Duplication of/in Article; Duplication of Text; Euphemisms for Plagiarism; Euphemisms for Duplication; Duplication of Data. *Honest error*: Error in Data; Error in Analyses; Error in Results and/or Conclusions; Error in Methods; Error in Image. *Paper mill / compromised peer review / AI generated content*: Compromised Peer Review; Concerns/Issues about Peer Review; Paper Mill; False/Forged Authorship; False/Forged Affiliation; Computer-Aided Content or Computer-Generated Content.
 
-Unlike the other categories, "Formal misconduct investigation" does not describe a specific defect of the paper but rather the procedural pathway through which the retraction was reached (i.e., a formal investigation by an institution, the ORI, or a third party). Accordingly, 95% of papers in this category also carry a label from at least one other category (most often data/image fabrication or manipulation, or reliability/reproducibility concerns). Because NIH-funded papers are routed through these formal investigations far more often than non-NIH papers, this slow institutional/ORI pathway accounts for a substantial part of their longer time-to-retraction.
+Unlike the other categories, "Formal misconduct investigation" does not describe a specific defect of the paper but rather the procedural pathway through which the retraction was reached (i.e., a formal investigation by an institution, the ORI, or a third party). Accordingly, `r sprintf("%.0f%%", pct_misconduct_with_other)` of papers in this category also carry a label from at least one other category (most often data/image fabrication or manipulation, or reliability/reproducibility concerns). Because NIH-funded papers are routed through these formal investigations far more often than non-NIH papers, this slow institutional/ORI pathway accounts for a substantial part of their longer time-to-retraction.
 
 ## Scientific domains and publishers of U.S. retracted articles
 
 ```{r fig.cap="Scientific Domains. Note: A single paper can have multiple subjects, but each broad category is counted at most once per paper.", fig.height=4.5, fig.width=9, dpi=300}
-# Scientific-domain figure. The ";"-separated Subject field carries parenthesised domain
-# acronyms (e.g. "(HSC)"); we split it, map each acronym to its full domain name, keep each
-# (paper, domain) once, and draw a horizontal stacked bar of paper counts by funding status.
-domains_data <- df_papers %>%
-  drop_na(Subject) %>%
-  mutate(Paper_ID = row_number()) %>%
-  separate_rows(Subject, sep = ";") %>%
-  mutate(Subject = str_trim(Subject)) %>%
-  filter(Subject != "") %>%
-  mutate(
-    Funding_Status = ifelse(
-      !is.na(Total_NIH_Funding_Cost) & Total_NIH_Funding_Cost > 0,
-      "NIH Funded", "Not NIH Funded / Other"
-    ),
-    Acronym = str_extract(Subject, "^\\([^)]+\\)")
-  ) %>%
-  mutate(
-    Domain_Full = case_when(
-      Acronym == "(B/T)" ~ "Business & Technology",
-      Acronym == "(BLS)" ~ "Biological Sciences",
-      Acronym == "(ENV)" ~ "Environmental Sciences",
-      Acronym == "(HSC)" ~ "Health Sciences",
-      Acronym == "(HUM)" ~ "Humanities",
-      Acronym == "(PHY)" ~ "Physical Sciences",
-      Acronym == "(SOC)" ~ "Social Sciences",
-      TRUE               ~ NA_character_
-    )
-  ) %>%
-  filter(!is.na(Domain_Full)) %>%
-  distinct(Paper_ID, Domain_Full, Funding_Status)
+# Number of papers in each scientific domain, stacked by funding status.
+domain_order <- paper_domains %>% count(Domain, sort = TRUE) %>% pull(Domain)  # largest first
 
-domain_order <- domains_data %>% count(Domain_Full, sort = TRUE) %>% pull(Domain_Full)
-
-p_domains <- domains_data %>%
-  mutate(Domain_Full = factor(Domain_Full, levels = rev(domain_order))) %>%
-  rename(`Domain Full` = Domain_Full, `Funding Status` = Funding_Status) %>%
-  count(`Domain Full`, `Funding Status`, name = "No. of articles") %>%
-  ggplot(aes(x = `Domain Full`, y = `No. of articles`, fill = `Funding Status`)) + 
-  geom_col(color = "white", position = "stack") + coord_flip() +
-  scale_fill_manual(values = corporate_colors) + labs(x = "", y = "No. of articles") + dashboard_theme +
-  theme(
-    panel.grid.major.y = element_blank(),
-    panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
-    axis.text.y = element_text(size = 14)
-  )
-
-print(p_domains)
+paper_domains %>%
+  count(Domain, Funding_Status, name = "n") %>%                           # papers per domain and group
+  mutate(Domain = factor(Domain, levels = rev(domain_order))) %>%         # largest at the top
+  ggplot(aes(x = n, y = Domain, fill = Funding_Status)) +
+  geom_col(color = "white", position = "stack") +                         # horizontal stacked bars
+  scale_fill_manual(values = corporate_colors) +
+  labs(x = "No. of articles", y = NULL) +
+  dashboard_theme +
+  theme(panel.grid.major.y = element_blank(),
+        panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
+        axis.text.y = element_text(size = 14))
 ```
 
-```{r fig.cap="Top Retracted Publishers. Note: Publishers were grouped by parent companies where possible. 'Springer Nature' includes Springer, Nature, BMC, Palgrave. 'Elsevier' includes Cell Press, Lancet. 'Hindawi' has been separated from 'Wiley' to show its specific impact. 'Taylor & Francis' includes Routledge, Dove Medical Press..", fig.height=9.5, fig.width=12, dpi=300}
-# Top-publishers figure. Raw publisher names are consolidated into parent companies with a
-# case_when() of case-insensitive patterns (e.g. Springer/Nature/BMC -> "Springer Nature";
-# Hindawi is kept separate from Wiley to show it specifically), then the 20 most frequent
-# groups are drawn as a horizontal stacked bar of paper counts by funding status.
-publishers_data <- df_papers %>%
-  drop_na(Publisher) %>%
-  mutate(Publisher = str_trim(Publisher)) %>%
-  filter(Publisher != "") %>%
-  mutate(
-    Funding_Status = ifelse(
-      !is.na(Total_NIH_Funding_Cost) & Total_NIH_Funding_Cost > 0,
-      "NIH Funded", "Not NIH Funded / Other"
-    ),
-    Publisher_Group = case_when(
-      str_detect(Publisher, "(?i)Hindawi")                                         ~ "Hindawi (Wiley)",
-      str_detect(Publisher, "(?i)Springer|Nature|BioMed Central|BMC|Palgrave")     ~ "Springer Nature",
-      str_detect(Publisher, "(?i)Elsevier|Cell Press|Lancet|Pergamon")             ~ "Elsevier",
-      str_detect(Publisher, "(?i)Wiley")                                           ~ "Wiley (excl. Hindawi)",
-      str_detect(Publisher, "(?i)Taylor & Francis|Taylor and Francis|Routledge|Dove Medical") ~ "Taylor & Francis",
-      str_detect(Publisher, "(?i)SAGE")                                            ~ "SAGE Publications",
-      str_detect(Publisher, "(?i)IEEE")                                            ~ "IEEE",
-      str_detect(Publisher, "(?i)MDPI")                                            ~ "MDPI",
-      str_detect(Publisher, "(?i)Frontiers")                                       ~ "Frontiers",
-      str_detect(Publisher, "(?i)Public Library of Science|PLOS|PLoS")             ~ "PLOS",
-      str_detect(Publisher, "(?i)Oxford University Press|OUP")                     ~ "Oxford University Press",
-      str_detect(Publisher, "(?i)Cambridge University Press|CUP")                  ~ "Cambridge University Press",
-      TRUE                                                                         ~ Publisher
-    )
-  )
-
-top_20 <- publishers_data %>%
-  count(Publisher_Group, sort = TRUE) %>%
-  slice_head(n = 20) %>%
-  pull(Publisher_Group)
-
-p_publishers <- publishers_data %>%
-  filter(Publisher_Group %in% top_20) %>%
-  mutate(Publisher_Group = factor(Publisher_Group, levels = rev(top_20))) %>%
-  rename(`Publisher Group` = Publisher_Group, `Funding Status` = Funding_Status) %>%
-  count(`Publisher Group`, `Funding Status`, name = "No. of articles") %>%
-  ggplot(aes(y = `Publisher Group`, x = `No. of articles`, fill = `Funding Status`)) +
-  geom_col(color = "white", position = "stack", width = 0.8) +
+```{r fig.cap="Top Retracted Publishers. Note: Publishers were grouped by parent companies where possible. 'Springer Nature' includes Springer, Nature, BMC, Palgrave. 'Elsevier' includes Cell Press, Lancet. 'Hindawi' has been separated from 'Wiley' to show its specific impact. 'Taylor & Francis' includes Routledge, Dove Medical Press.", fig.height=9.5, fig.width=12, dpi=300}
+# The 20 largest publisher groups, stacked by funding status.
+paper_publishers %>%
+  filter(Publisher_Group %in% top_publishers) %>%                              # 20 largest groups
+  count(Publisher_Group, Funding_Status, name = "n") %>%                      # papers per group and status
+  mutate(Publisher_Group = factor(Publisher_Group, levels = rev(top_publishers))) %>%  # largest at the top
+  ggplot(aes(x = n, y = Publisher_Group, fill = Funding_Status)) +
+  geom_col(color = "white", position = "stack", width = 0.8) +                # horizontal stacked bars
   scale_x_continuous(expand = expansion(mult = c(0.02, 0.05))) +
   scale_fill_manual(values = corporate_colors) +
-  labs(y = "", x = "No. of articles") +
+  labs(x = "No. of articles", y = NULL) +
   dashboard_theme +
-  theme(
-    panel.grid.major.y = element_blank(),
-    panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
-    axis.text.y = element_text(size = 11)
-  )
-
-print(p_publishers)
+  theme(panel.grid.major.y = element_blank(),
+        panel.grid.major.x = element_line(color = "gray90", linewidth = 0.5),
+        axis.text.y = element_text(size = 11))
 ```
 
+## References
+
+::: {#refs}
+:::

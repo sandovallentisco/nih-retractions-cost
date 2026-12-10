@@ -503,7 +503,7 @@ ui <- navbarPage(
                column(8, p(HTML(paste0(strong("Note:"), " The charts below show CPI-adjusted NIH funding and activity for authors who had a paper retracted. Data is grouped by year offset relative to each author's first retraction (year 0). The cohort is restricted to authors whose first retraction occurred by ", retraction_cutoff_year, " so that a full 3-year post-retraction window of funding data is observable for every author given the most recent RePORTER fiscal year (", latest_fiscal_year, ").")),
                             style = "color: gray; font-style: italic; margin-bottom: 20px;")),
                column(4, selectInput("author_cohort_filter", HTML("<span style='white-space: nowrap;'>Sensitivity Analysis (Retracted Papers per Author):</span>"), 
-                                     choices = c("All Authors" = "all", "1 Paper Retracted" = "one", ">1 Papers Retracted" = "more"),
+                                     choices = c("All authors" = "all", ">1 Papers Retracted" = "more"),
                                      selected = "all", width = "100%"))
              ),
              fluidRow(
@@ -530,8 +530,9 @@ ui <- navbarPage(
     class = "dashboard-footer",
     HTML(paste0(
       "2026 &middot; <a href='https://sandovallentisco.github.io/' target='_blank' rel='noopener'>Alejandro Sandoval-Lentisco</a><br>",
-      "Details about the methodology can be found in <em>Sandoval-Lentisco, A., Ioannidis, J.P.A. (2026). Cost of Retracted Articles to the NIH: a Living Analysis. medRxiv</em>.<br>",
-      "Data and analysis code can be found at <a href='https://github.com/sandovallentisco/nih-retractions-cost' target='_blank' rel='noopener'>github.com/sandovallentisco/nih-retractions-cost</a>."
+      "Details about the methodology can be found in <em>Sandoval-Lentisco, A., Ioannidis, J.P.A. (2026). Cost of Retracted Articles to the NIH: a Living Analysis. medRxiv</em>. <a href='https://doi.org/10.64898/2026.07.04.26357187' target='_blank' rel='noopener'>https://doi.org/10.64898/2026.07.04.26357187</a>.<br>",
+      "Data and analysis code can be found at <a href='https://github.com/sandovallentisco/nih-retractions-cost' target='_blank' rel='noopener'>github.com/sandovallentisco/nih-retractions-cost</a>.<br>",
+      "This is an independent analysis and is not affiliated with or endorsed by the NIH."
     ))
   )
 )
@@ -824,9 +825,7 @@ server <- function(input, output, session) {
   # --- Filtered Authors Reactive ---
   filtered_authors <- reactive({
     req(input$author_cohort_filter)
-    if (input$author_cohort_filter == "one") {
-      df_authors %>% filter(Num_Retractions == 1)
-    } else if (input$author_cohort_filter == "more") {
+    if (input$author_cohort_filter == "more") {
       df_authors %>% filter(Num_Retractions > 1)
     } else {
       df_authors

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NIH Retraction Cost Dashboard</title>
+  <meta name="description" content="A weekly updated analysis of the NIH funding behind U.S. retracted articles and of the funding of their authors after retraction.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="./">NIH Retraction Cost Dashboard</a>
+    <nav aria-label="Sections">
+      <a href="#cost">Summary Stats</a>
+      <a href="#articles">Article Characteristics</a>
+      <a href="#authors">Author Consequences</a>
+      <a href="methods.html">Methods</a>
+    </nav>
+    <p class="updated" id="last-updated"></p>
+  </header>
+
+  <!-- ===================== HERO BANNER ===================== -->
+  <section class="hero-banner">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <h1>The Cost of Retracted Research to the NIH</h1>
+        <p class="kicker">A Living Analysis · updated weekly</p>
+        <p class="meta" id="data-date">Loading data…</p>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+  </section>
+
+  <main>
+    <!-- ===================== SUMMARY ===================== -->
+    <section id="cost">
+      <h2>Direct cost to the NIH</h2>
+      <p id="cost-text"></p>
+      <div class="card">
+        <h3>Retraction Costs Summary (Raw and CPI Adjusted)</h3>
+        <table class="data-table" id="cost-table">
+          <thead><tr><th scope="col">Statistic</th><th scope="col" class="num">Nominal dollars</th><th scope="col" class="num" id="cost-table-adj"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note">Nominal dollars are amounts as awarded. Adjusted values use the Consumer Price Index for All Urban Consumers (CPI-AUCSL, FRED) of each article's publication year. <a href="methods.html#attribution">How the cost is attributed</a>.</p>
+        <div class="callout" id="grants-text"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ARTICLES ===================== -->
+    <section id="articles">
+      <h2>Article characteristics</h2>
+      <div class="card">
+        <div class="card-head">
+          <h3 id="years-title">Retracted articles by publication year</h3>
+          <div class="pills" role="radiogroup" aria-label="Year shown" data-target="years">
+            <button type="button" role="radio" aria-checked="true" data-value="publication_year">Publication year</button>
+            <button type="button" role="radio" aria-checked="false" data-value="retraction_year">Retraction year</button>
+          </div>
+        </div>
+        <div class="legend" data-legend="status"></div>
+        <div class="chart" id="chart-years"></div>
+        <p class="note">The figure starts in 1980; every estimate includes all articles. Hover over a column to read its values.</p>
+        <details><summary>Show data table</summary><div class="table-wrap" id="table-years"></div></details>
+      </div>
+
+      <div class="card">
+        <h3>Lag Between Publication and Retraction</h3>
+        <p class="lead" id="lag-text"></p>
+        <div class="legend" data-legend="status" id="lag-legend"></div>
+        <div class="chart" id="chart-lag"></div>
+        <p class="note" id="lag-caption"></p>
+        <details><summary>Show data table</summary><div class="table-wrap" id="table-lag"></div></details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 id="share-title">Top Reasons for Retraction</h3>
+          <div class="pills" role="radiogroup" aria-label="Category shown" data-target="share">
+            <button type="button" role="radio" aria-checked="true" data-value="reasons">Reasons</button>
+            <button type="button" role="radio" aria-checked="false" data-value="domains">Domains</button>
+            <button type="button" role="radio" aria-checked="false" data-value="publishers">Publishers</button>
+          </div>
+        </div>
+        <div class="legend" data-legend="status"></div>
+        <div class="chart" id="chart-share"></div>
+        <p class="note" id="share-caption"></p>
+        <details><summary>Show data table</summary><div class="table-wrap" id="table-share"></div></details>
+      </div>
+    </section>
+
+    <!-- ===================== AUTHORS ===================== -->
+    <section id="authors">
+      <h2>Author consequences</h2>
+      <p id="authors-text"></p>
+      <div class="card">
+        <div class="card-head">
+          <h3>Retracted first and last authors</h3>
+          <div class="pills" role="radiogroup" aria-label="Authors shown" data-target="cohort">
+            <button type="button" role="radio" aria-checked="true" data-value="all">All authors</button>
+            <button type="button" role="radio" aria-checked="false" data-value="single">1 paper retracted</button>
+            <button type="button" role="radio" aria-checked="false" data-value="multi">&gt;1 papers retracted</button>
+          </div>
+        </div>
+        <div class="stats" id="author-stats"></div>
+      </div>
+      <div class="card">
+        <h3>Change in Annual NIH Funding vs. Year −3</h3>
+        <div class="legend" data-legend="period"></div>
+        <div class="chart" id="chart-funding"></div>
+      </div>
+      <div class="card">
+        <h3>Change in Active NIH Grants vs. Year −3</h3>
+        <div class="legend" data-legend="period"></div>
+        <div class="chart" id="chart-grants"></div>
+        <p class="note" id="authors-caption"></p>
+        <details><summary>Show data table</summary><div class="table-wrap" id="table-authors"></div></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="dashboard-footer">
+    <p>2026 · <a href="https://sandovallentisco.github.io/">Alejandro Sandoval-Lentisco</a></p>
+    <p>Details about the methodology can be found in <a href="methods.html">Methods</a> and in <em>Sandoval-Lentisco, A., Ioannidis, J.P.A. (2026). Cost of Retracted Articles to the NIH: a Living Analysis. medRxiv</em>, <a href="https://doi.org/10.64898/2026.07.04.26357187">https://doi.org/10.64898/2026.07.04.26357187</a>.</p>
+    <p>Data and analysis code can be found at <a href="https://github.com/sandovallentisco/nih-retractions-cost">github.com/sandovallentisco/nih-retractions-cost</a>.</p>
+    <p>This is an independent analysis and is not affiliated with or endorsed by the NIH.</p>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

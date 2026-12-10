@@ -58,3 +58,13 @@ rsconnect/
 .DS_Store
 Thumbs.db
 .Rhistory
+
+# Dashboard data: rebuilt by R/build_site_data.R in every workflow run and
+# deployed straight to GitHub Pages (run the script locally to preview the site).
+site/data/
+
+# HTML renders of the manuscripts (the PDF and Word versions are committed).
+preprint.html
+preprint_files/
+supplementary_materials.html
+supplementary_materials_files/

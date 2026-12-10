@@ -11,13 +11,20 @@ on:
         description: "Pipeline steps ('all' or comma-separated list, e.g. '1,2,4')"
         required: false
         default: "all"
-      deploy_shiny:
-        description: "Redeploy Shiny app at the end ('true' or 'false')"
+      deploy_site:
+        description: "Publish the dashboard to GitHub Pages at the end ('true' or 'false')"
         required: false
         default: "true"
 
 permissions:
-  contents: write   # required to commit processed CSVs back to the repo
+  contents: write   # commit the processed CSVs back to the repo
+  pages: write      # publish the dashboard
+  id-token: write   # required by actions/deploy-pages
+
+# Never run two updates at once (they would race to commit the same CSVs).
+concurrency:
+  group: weekly-update
+  cancel-in-progress: false
 
 jobs:
   run-pipeline:
@@ -28,6 +35,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # ---------------------------------------------------------------- Python
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -52,6 +60,29 @@ jobs:
           ENTREZ_API_KEY: ${{ secrets.ENTREZ_API_KEY }}
         run: python main.py --steps "${{ github.event.inputs.steps || 'all' }}"
 
+      # ---------------------------------------------------------------- R
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "release"
+          use-public-rspm: true      # pre-compiled packages: fast installs
+
+      - name: Install R packages
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::tidyverse
+            any::data.table
+            any::jsonlite
+          cache-version: 1
+
+      - name: Rebuild name-collision tables
+        run: Rscript build_collision_flags.R
+
+      - name: Build dashboard data (same code as the article)
+        run: Rscript R/build_site_data.R
+
+      # ---------------------------------------------------------------- outputs
       - name: Upload processed CSVs as artifact
         uses: actions/upload-artifact@v4
         with:
@@ -68,57 +99,24 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes in data/processed; nothing to commit."
           else
-            git commit -m "chore(data): quarterly update $(date -u +%Y-%m-%d)"
+            git commit -m "chore(data): weekly update $(date -u +%Y-%m-%d)"
             git push
           fi
 
-      # ----------------------------------------------------------------------
-      # Automatic Shiny app deployment to shinyapps.io.
-      # ----------------------------------------------------------------------
-      - name: Set up R
-        if: ${{ github.event.inputs.deploy_shiny != 'false' }}
-        uses: r-lib/actions/setup-r@v2
+      - name: Package the dashboard for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
         with:
-          r-version: "4.3"
-          # Intentionally NOT using Posit Public Package Manager. Although
-          # PPM serves pre-compiled binaries (faster install), it stamps every
-          # package with the alias "RSPM" in the rsconnect manifest, which
-          # shinyapps.io's build server treats as a literal URL prefix and
-          # rejects with "Unsupported url scheme: RSPM/src/contrib/...".
-          # Plain CRAN takes longer to install the first time (compiles from
-          # source) but yields resolvable URLs. The R-package cache in the
-          # next step keeps subsequent runs fast.
-          use-public-rspm: false
+          path: site
 
-      - name: Install rsconnect and Shiny app dependencies
-        if: ${{ github.event.inputs.deploy_shiny != 'false' }}
-        uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          packages: |
-            any::rsconnect
-            any::shiny
-            any::tidyverse
-            any::scales
-            any::lubridate
-            any::DT
-            any::plotly
-            any::shinycssloaders
-            any::quantmod
-            any::zoo
-            any::cpp11
-            any::progress
-            any::haven
-            any::readxl
-            any::vroom
-            any::isoband
-          cache-version: 4
-
-      - name: Deploy Shiny app
-        if: ${{ github.event.inputs.deploy_shiny != 'false' }}
-        env:
-          SHINYAPPS_NAME: ${{ secrets.SHINYAPPS_NAME }}
-          SHINYAPPS_TOKEN: ${{ secrets.SHINYAPPS_TOKEN }}
-          SHINYAPPS_SECRET: ${{ secrets.SHINYAPPS_SECRET }}
-          SHINYAPPS_APPNAME: ${{ secrets.SHINYAPPS_APPNAME }}
-          RENV_CONFIG_VALIDATE: "FALSE"
-        run: Rscript deploy_shiny.R
+  # ------------------------------------------------------------------ Pages
+  deploy-site:
+    needs: run-pipeline
+    if: ${{ github.event.inputs.deploy_site != 'false' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

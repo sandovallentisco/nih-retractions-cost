@@ -1,9 +1,10 @@
 # ==============================================================================
-# DEPLOY SHINY APP -> shinyapps.io
+# DEPLOY THE REDIRECT PAGE -> shinyapps.io  (run once, manually)
 # ==============================================================================
-# Reads credentials from environment variables and publishes app.R together
-# with the CSVs it needs at runtime. Designed to run identically in local
-# environments (`Rscript deploy_shiny.R`) and from CI.
+# The dashboard moved to GitHub Pages (site/). This script publishes the tiny
+# app in shiny_redirect/ under the old shinyapps.io name, so the address in the
+# medRxiv preprint sends visitors to the new dashboard. It is no longer part of
+# the weekly workflow. Run from the project root: `Rscript deploy_shiny.R`.
 #
 # Required environment variables:
 #   SHINYAPPS_NAME    Account name on shinyapps.io
@@ -112,17 +113,11 @@ if (acc == "" || tok == "" || secret == "") {
 
 rsconnect::setAccountInfo(name = acc, token = tok, secret = secret)
 
-# Only the files the app actually reads are uploaded.
-# data/raw/ is intentionally excluded (hundreds of MB; regenerable each cron).
-files <- c(
-  "app.R",
-  "data/processed/FINAL_Retractions_Costs_and_Pubs.csv",
-  "data/processed/Author_Funding_Matches.csv",
-  "data/processed/annual_cpi.csv",
-  "data/processed/author_grant_keep.csv"
-)
+# The redirect app is a single file and needs no data.
+app_dir <- "shiny_redirect"
+files   <- "app.R"
 
-missing <- files[!file.exists(files)]
+missing <- files[!file.exists(file.path(app_dir, files))]
 if (length(missing) > 0) {
   stop("Required files not found on disk: ",
        paste(missing, collapse = ", "))
@@ -135,7 +130,7 @@ cat("Deploying", length(files), "files to shinyapps.io as app:", appnm, "\n")
 # so a network blip does not turn a real success into a workflow failure.
 deploy_attempt <- function() {
   rsconnect::deployApp(
-    appDir         = ".",
+    appDir         = app_dir,
     appFiles       = files,
     appPrimaryDoc  = "app.R",
     appName        = appnm,
