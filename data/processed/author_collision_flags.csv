@@ -34,6 +34,7 @@ Alberto E Pereda,1,7,TRUE,FALSE
 Alda Tufro,1,5,TRUE,FALSE
 Aleem Siddiqui,3,7,TRUE,FALSE
 Alex A Adjei,2,5,TRUE,FALSE
+Alex Khang,1,2,FALSE,FALSE
 Alex Y Strongin,1,4,TRUE,FALSE
 Alexander Neumeister,1,3,TRUE,FALSE
 Alexandru S Biris,1,1,TRUE,FALSE
@@ -43,6 +44,7 @@ Alice Y Ting,1,4,TRUE,FALSE
 Alicia Aleman,1,2,FALSE,FALSE
 Alik Farber,1,3,TRUE,FALSE
 Alireza Heidari,1,1,FALSE,FALSE
+Alistair Nicol Boettiger,1,1,TRUE,FALSE
 Allan C Wilson,2,1,TRUE,FALSE
 Allen C Gao,1,4,TRUE,FALSE
 Allison J Lazard,1,1,TRUE,FALSE
@@ -124,6 +126,7 @@ Ashani T Weeraratna,1,3,TRUE,FALSE
 Ashish K Sharma,1,1,FALSE,FALSE
 Ashish M Kamat,1,2,TRUE,FALSE
 Ashok Kumar,4,9,TRUE,FALSE
+Ashok Srinivasan,1,1,FALSE,FALSE
 Ashutosh K Tewari,1,2,TRUE,FALSE
 Asokumar Buvanendran,1,1,TRUE,FALSE
 Athena Robinson,2,2,TRUE,FALSE
@@ -151,6 +154,7 @@ Bart Barlogie,1,4,TRUE,FALSE
 Basil Rigas,3,5,TRUE,FALSE
 Basilia Zingarelli,1,3,TRUE,FALSE
 Bastiaan Driehuys,2,2,TRUE,FALSE
+Bei Liu,1,2,FALSE,FALSE
 Bellur Seetharam,1,2,TRUE,FALSE
 Ben Ho Park,1,2,TRUE,FALSE
 Benjamin Bonavida,1,1,TRUE,FALSE
@@ -181,6 +185,7 @@ Blair G Darney,1,1,FALSE,FALSE
 Bo Liu,3,4,FALSE,TRUE
 Bo Tang,1,1,FALSE,FALSE
 Bo Wang,4,5,TRUE,FALSE
+Bodour Salhia,1,1,FALSE,FALSE
 Bowen Li,1,1,FALSE,FALSE
 Brad J Bushman,1,1,FALSE,FALSE
 Bradley J Erickson,1,1,TRUE,FALSE
@@ -241,6 +246,7 @@ Chao Liu,1,1,FALSE,FALSE
 Chao Ma,2,3,FALSE,TRUE
 Chao Wang,1,2,FALSE,FALSE
 Chap Te Le,1,4,TRUE,FALSE
+Chapla Agarwal,1,1,TRUE,FALSE
 Charis Eng,1,3,TRUE,FALSE
 Charles B Eaton,3,5,TRUE,FALSE
 Charles B Higgins,1,1,TRUE,FALSE
@@ -473,6 +479,7 @@ Elena L Grigorenko,1,4,TRUE,FALSE
 Eliezer Masliah,4,10,TRUE,FALSE
 Elizabeth C Matsui,1,2,TRUE,FALSE
 Elke Stein,1,1,FALSE,FALSE
+Ellen E Lee,1,1,TRUE,FALSE
 Elliot Abt,1,1,FALSE,FALSE
 Elliott Bennett-Guerrero,1,2,TRUE,FALSE
 Elliott R Haut,1,2,TRUE,FALSE
@@ -546,6 +553,7 @@ Gabriella D'Arcangelo,1,4,TRUE,FALSE
 Gadiparthi N Rao,1,2,TRUE,FALSE
 Gail M Rosenbaum,1,1,FALSE,FALSE
 Gan Wang,1,2,TRUE,FALSE
+Gang Chen,3,3,FALSE,TRUE
 Gang Li,3,5,TRUE,FALSE
 Gang Liu,4,6,TRUE,FALSE
 Garth D Ehrlich,1,6,TRUE,FALSE
@@ -590,9 +598,11 @@ Gregory D Hager,1,1,TRUE,FALSE
 Gregory D Poore,1,1,TRUE,FALSE
 Gregory I Liou,1,2,TRUE,FALSE
 Gregory L Fricchione,1,2,TRUE,FALSE
+Gregory N Tew,1,1,TRUE,FALSE
 Guang Yang,2,6,TRUE,FALSE
 Guang-Xian Zhang,1,1,TRUE,FALSE
 Guangwen Tang,1,1,TRUE,FALSE
+Guangyu Sun,1,1,FALSE,FALSE
 Guillermo I Perez-Perez,1,2,TRUE,FALSE
 Gulam Waris,1,1,TRUE,FALSE
 Guodong Liu,2,2,FALSE,TRUE
@@ -685,13 +695,13 @@ Irving H Zucker,1,2,TRUE,FALSE
 Isabella M Grumbach,1,3,TRUE,FALSE
 Ishwarlal Jialal,2,4,TRUE,FALSE
 Israel Sekler,1,1,FALSE,FALSE
+Israt Jahan,1,1,FALSE,FALSE
 Ivan D Goldberg,2,1,TRUE,FALSE
 J Li,3,3,FALSE,TRUE
 J Michael Bailey,1,1,TRUE,FALSE
 J Xu,1,1,FALSE,FALSE
 JIng Zhao,2,4,FALSE,TRUE
 Jack C Sipe,2,4,TRUE,FALSE
-Jack D Barchas,3,4,TRUE,FALSE
 Jack Odle,1,1,TRUE,FALSE
 Jack R Norton,1,2,TRUE,FALSE
 Jack W Szostak,2,3,TRUE,FALSE
@@ -787,6 +797,7 @@ Jessica M Black,1,1,FALSE,FALSE
 Jessica Rose,1,1,FALSE,FALSE
 Ji Li,1,3,FALSE,FALSE
 Jia Liu,2,2,FALSE,TRUE
+Jia Luo,1,5,TRUE,FALSE
 Jia Zhou,1,3,TRUE,FALSE
 Jian Huang,3,7,FALSE,TRUE
 Jian Wang,5,5,FALSE,TRUE
@@ -825,6 +836,7 @@ Jing Wang,9,12,TRUE,FALSE
 Jing Wen,1,1,FALSE,FALSE
 Jing Xu,5,5,FALSE,TRUE
 Jinhua Wang,2,1,FALSE,TRUE
+Jinwei Zhang,1,1,FALSE,FALSE
 Jizhen Lin,1,2,TRUE,FALSE
 Jo Rae Wright,1,3,TRUE,FALSE
 Joan L Luby,1,2,TRUE,FALSE
@@ -884,6 +896,7 @@ Joke Bradt,1,1,TRUE,FALSE
 Jon A Wolff,2,2,TRUE,FALSE
 Jon S Abramson,1,2,TRUE,FALSE
 Jon W Gordon,2,3,TRUE,FALSE
+Jonathan D Dinman,1,3,TRUE,FALSE
 Jonathan Flint,1,1,TRUE,FALSE
 Jonathan I Epstein,1,2,TRUE,FALSE
 Jonathan J Shuster,1,3,TRUE,FALSE
@@ -899,6 +912,7 @@ Jose A Rodriguez,1,1,FALSE,FALSE
 Jose C Florez,1,6,TRUE,FALSE
 Josef Michl,3,3,TRUE,FALSE
 Joseph A Maldjian,1,2,TRUE,FALSE
+Joseph Barbi,1,1,TRUE,FALSE
 Joseph Isaac Shapiro,2,3,TRUE,FALSE
 Joseph L DeRisi,1,4,TRUE,FALSE
 Joseph L Demer,1,2,TRUE,FALSE
@@ -910,7 +924,7 @@ Joseph R Hume,1,2,FALSE,FALSE
 Joseph R Nevins,1,2,TRUE,FALSE
 Joseph Sebeo,1,1,TRUE,FALSE
 Joshua D Brown,1,1,FALSE,FALSE
-Joshua D Wallach,1,2,TRUE,FALSE
+Joshua E Muscat,1,1,TRUE,FALSE
 Joshua H Hou,1,1,TRUE,FALSE
 Joshua S Mincer,1,1,FALSE,FALSE
 Juan Carlos Q Velez,1,1,FALSE,FALSE
@@ -930,6 +944,7 @@ Jun Gao,1,1,FALSE,FALSE
 Jun Ho Kim,2,3,FALSE,TRUE
 Jun Ho Lee,1,3,FALSE,FALSE
 Jun Li,12,20,TRUE,FALSE
+Jun Lin,1,1,FALSE,FALSE
 Jun Lu,2,3,FALSE,TRUE
 Jun Ren,1,2,TRUE,FALSE
 Jun Shen,3,3,FALSE,TRUE
@@ -946,6 +961,7 @@ Justin H Nguyen,1,2,TRUE,FALSE
 Justin P Gallivan,1,2,TRUE,FALSE
 Justin Wang,1,1,FALSE,FALSE
 K Prasad,2,2,FALSE,TRUE
+KM Wahidur Rahman,1,1,FALSE,FALSE
 Kai Sun,2,2,FALSE,TRUE
 Kaladhar B Reddy,1,1,TRUE,FALSE
 Kalipada Pahan,1,3,TRUE,FALSE
@@ -971,6 +987,7 @@ Kavitha Yaddanapudi,1,1,FALSE,FALSE
 Kay Huebner,3,5,TRUE,FALSE
 Ke Li,2,2,FALSE,TRUE
 Keith L Knutson,1,4,TRUE,FALSE
+Keith M Sullivan,1,3,TRUE,FALSE
 Keith P Choe,1,2,TRUE,FALSE
 Keith T Flaherty,1,4,TRUE,FALSE
 Keith W Kelley,1,3,TRUE,FALSE
@@ -1042,7 +1059,7 @@ Lei Chen,1,1,FALSE,FALSE
 Lei Gao,1,1,FALSE,FALSE
 Lei Liu,3,9,FALSE,TRUE
 Lei Wang,7,11,TRUE,FALSE
-Lei Wei,3,5,FALSE,TRUE
+Lei Wei,3,5,TRUE,FALSE
 Lei Yao,1,1,FALSE,FALSE
 Lei Zhang,7,6,FALSE,TRUE
 Lenore J Cowen,1,1,TRUE,FALSE
@@ -1054,6 +1071,7 @@ Leslie J Berg,1,6,TRUE,FALSE
 Leslie P Henderson,1,2,TRUE,FALSE
 Lester Goldstein,1,1,FALSE,FALSE
 Lev G Goldfarb,1,2,FALSE,FALSE
+Li Cai,3,3,FALSE,TRUE
 Li Chen,3,4,FALSE,TRUE
 Li Feng,2,3,FALSE,TRUE
 Li Lin,3,5,FALSE,TRUE
@@ -1140,6 +1158,7 @@ Mark M Rasenick,1,3,TRUE,FALSE
 Mark Marino,17,1,FALSE,TRUE
 Mark Mitchell Jones,1,1,FALSE,FALSE
 Mark R Chance,1,7,TRUE,FALSE
+Mark S Cohen,2,5,TRUE,FALSE
 Mark Steinberg,3,2,TRUE,FALSE
 Mark Wilson,3,3,FALSE,TRUE
 Mark Yarmarkovich,1,1,FALSE,FALSE
@@ -1147,6 +1166,7 @@ Marla B Bruns,1,1,TRUE,FALSE
 Marta Perego,1,2,TRUE,FALSE
 Martha H Mulks,1,1,TRUE,FALSE
 Martha S Jordan,1,1,TRUE,FALSE
+Martha Sajatovic,1,1,TRUE,FALSE
 Martin Chalfie,2,6,TRUE,FALSE
 Martin R Prince,1,3,TRUE,FALSE
 Martin S Angst,1,1,TRUE,FALSE
@@ -1179,6 +1199,7 @@ Melody S Goodman,1,4,TRUE,FALSE
 Menashe Bar-Eli,1,2,TRUE,FALSE
 Meng Li,1,1,FALSE,FALSE
 Menq-Jer Lee,1,3,TRUE,FALSE
+Mercy N Mumba,1,3,TRUE,FALSE
 Michael A Pereira,2,3,TRUE,FALSE
 Michael A Rudnicki,1,3,TRUE,FALSE
 Michael A Zimmerman,1,1,TRUE,FALSE
@@ -1193,6 +1214,7 @@ Michael E Charness,1,5,TRUE,FALSE
 Michael E Fromm,1,1,FALSE,FALSE
 Michael E Osband,1,1,TRUE,FALSE
 Michael F Holick,6,7,TRUE,FALSE
+Michael G Agadjanyan,1,3,TRUE,FALSE
 Michael G Brattain,1,5,TRUE,FALSE
 Michael I Goran,3,5,TRUE,FALSE
 Michael J Rybak,1,1,TRUE,FALSE
@@ -1202,6 +1224,7 @@ Michael K Scullin,1,2,FALSE,FALSE
 Michael K Skinner,1,6,TRUE,FALSE
 Michael M C Lai,1,2,TRUE,FALSE
 Michael M Gottesman,1,2,FALSE,FALSE
+Michael M Shen,1,2,TRUE,FALSE
 Michael N Pollak,1,1,FALSE,FALSE
 Michael P Andre,1,1,FALSE,FALSE
 Michael P Lisanti,1,5,TRUE,FALSE
@@ -1231,6 +1254,7 @@ Min Yang,2,3,FALSE,TRUE
 Min Zhang,2,4,TRUE,FALSE
 Min Zhou,1,2,FALSE,FALSE
 Ming Cheng Liu,1,2,TRUE,FALSE
+Ming Guo,2,2,FALSE,TRUE
 Ming Li,9,13,TRUE,FALSE
 Ming Luo,5,9,TRUE,FALSE
 Ming Sun,7,4,FALSE,TRUE
@@ -1240,6 +1264,7 @@ Ming Zhou,3,7,FALSE,TRUE
 Ming-Hui Zou,1,3,TRUE,FALSE
 Ming-Te Wang,1,1,TRUE,FALSE
 Minghui Wang,1,1,FALSE,FALSE
+Minghui Zou,1,3,TRUE,FALSE
 Mingli Liu,1,1,TRUE,FALSE
 Minjie Wu,1,1,FALSE,FALSE
 Minsi Zhang,1,1,TRUE,FALSE
@@ -1305,6 +1330,7 @@ Nobuto Yamamoto,1,2,TRUE,FALSE
 Norma B Coe,1,2,TRUE,FALSE
 Nurul H Sarkar,1,2,TRUE,FALSE
 Olaf Stuve,1,2,TRUE,FALSE
+Olga V Volpert,1,3,TRUE,FALSE
 Oluwatoyin A Asojo,1,4,FALSE,FALSE
 Omer Jamy,1,1,TRUE,FALSE
 Othman Ghribi,1,2,TRUE,FALSE
@@ -1375,6 +1401,7 @@ Philippe R J Bois,1,1,FALSE,FALSE
 Piero Anversa,2,5,TRUE,FALSE
 Ping He,2,5,FALSE,TRUE
 Ping Song,1,1,FALSE,FALSE
+Ping Wang,7,15,TRUE,FALSE
 Ping Xie,1,1,FALSE,FALSE
 Plamen Ch Ivanov,1,2,TRUE,FALSE
 Pradip Raychaudhuri,1,2,TRUE,FALSE
@@ -1422,6 +1449,7 @@ Rahul Datta,1,1,FALSE,FALSE
 Rahul N Kanadia,1,2,TRUE,FALSE
 Raj Kumar,2,5,FALSE,TRUE
 Rajeev S Samant,1,3,TRUE,FALSE
+Rajesh Agarwal,2,4,TRUE,FALSE
 Rajiv Ranganathan,1,1,FALSE,FALSE
 Raju C Reddy,1,4,TRUE,FALSE
 Rajvir Dahiya,1,5,TRUE,FALSE
@@ -1569,7 +1597,9 @@ Sanford I Bernstein,1,1,TRUE,FALSE
 Sang-Won Lee,1,1,FALSE,FALSE
 Sanguthevar Rajasekaran,1,1,TRUE,FALSE
 Sanjay Basu,1,2,TRUE,FALSE
+Sanjay Gupta,1,2,TRUE,FALSE
 Sanjay R Mehta,1,1,TRUE,FALSE
+Sanjeev Shukla,1,2,TRUE,FALSE
 Sanjeeva Mohanam,1,1,TRUE,FALSE
 Santiago Munne,1,2,TRUE,FALSE
 Santosh K Katiyar,3,4,TRUE,FALSE
@@ -1618,6 +1648,7 @@ Shyam Biswal,1,2,TRUE,FALSE
 Shyh-Ching Lo,1,1,FALSE,FALSE
 Siba K Samal,1,1,TRUE,FALSE
 SonBinh T Nguyen,1,1,TRUE,FALSE
+Song Guo Zheng,1,3,TRUE,FALSE
 Songtao Shi,1,3,TRUE,FALSE
 Sonia Berrih-Aknin,1,1,TRUE,FALSE
 Sonia Michail,1,2,TRUE,FALSE
@@ -1630,6 +1661,7 @@ Stanton A Glantz,2,2,TRUE,FALSE
 Stefan G Hofmann,1,3,TRUE,FALSE
 Stefan W Ryter,1,2,TRUE,FALSE
 Stephanie C Tjen-A-Looi,1,1,TRUE,FALSE
+Stephanie Filleur,1,1,FALSE,FALSE
 Stephanie J Frisbee,1,1,TRUE,FALSE
 Stephanie K Watkins,1,1,FALSE,FALSE
 Stephen B Shears,1,2,TRUE,FALSE
@@ -1806,11 +1838,13 @@ Wen-Ming Chu,1,2,FALSE,FALSE
 Wenbin Lin,1,3,TRUE,FALSE
 Wendie A Robbins,1,1,TRUE,FALSE
 Wendy F Boss,1,1,FALSE,FALSE
+Wenge Zhu,1,1,TRUE,FALSE
 William A Calo,1,1,FALSE,FALSE
 William A Gahl,1,6,TRUE,FALSE
 William A Mitch,1,1,FALSE,FALSE
 William A Zoghbi,1,1,FALSE,FALSE
 William B Campbell,1,3,TRUE,FALSE
+William C Aird,1,5,TRUE,FALSE
 William C Hahn,1,4,TRUE,FALSE
 William Hart,1,1,FALSE,FALSE
 William J Burlingham,1,3,TRUE,FALSE
@@ -1911,6 +1945,7 @@ Ying He,1,3,FALSE,FALSE
 Ying Jiang,1,1,FALSE,FALSE
 Ying Li,6,8,TRUE,FALSE
 Ying Wang,8,10,FALSE,TRUE
+Ying Xu,2,4,FALSE,TRUE
 Ying Yan,1,1,TRUE,FALSE
 Yinsheng Wan,1,2,TRUE,FALSE
 Yoke Peng Loh,4,2,TRUE,FALSE
@@ -1930,9 +1965,11 @@ Young S Oh,1,1,FALSE,FALSE
 Youssef Sari,1,2,TRUE,FALSE
 Yu Sun,1,2,FALSE,FALSE
 Yuan Tian,1,1,FALSE,FALSE
+Yuan-Xiang Tao,1,4,TRUE,FALSE
 Yuchen Wang,1,3,FALSE,FALSE
 Yue Zhang,4,4,FALSE,TRUE
 Yuehe Lin,1,1,TRUE,FALSE
+Yufeng Dong,1,2,TRUE,FALSE
 Yuhchyau Chen,1,2,TRUE,FALSE
 Yuji Mishina,1,3,FALSE,FALSE
 Yumin Li,1,1,FALSE,FALSE
