@@ -55,21 +55,14 @@ a:hover { text-decoration: underline; }
   padding: 40px 24px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
-.hero-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 24px; align-items: center; }
-.hero-text h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
-.hero-text .kicker { margin: 0 0 6px; font-size: 17px; opacity: 0.95; }
-.hero-text .meta { margin: 0; font-size: 14px; opacity: 0.85; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.kpi-box {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 5px;
-  padding: 14px 12px;
-  text-align: center;
-}
-.kpi-box p { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.02em; }
-.kpi-box .value { margin: 4px 0 0; font-size: clamp(20px, 2.4vw, 28px); font-weight: 700; text-transform: none; letter-spacing: 0; }
-.kpi-box .sub { margin: 2px 0 0; font-size: 12.5px; opacity: 0.85; text-transform: none; letter-spacing: 0; }
+.hero-inner { max-width: 1100px; margin: 0 auto; }
+.hero-inner h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; }
+.hero-inner .kicker { margin: 0 0 22px; font-size: 17px; opacity: 0.95; }
+/* the two headline counts, as a sentence with large numerals (no boxes) */
+.hero-figures { margin: 0 0 10px; font-size: clamp(17px, 2vw, 21px); line-height: 1.4; }
+.hero-figures strong { font-size: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hero-inner .meta { margin: 0; font-size: 14px; opacity: 0.85; }
+.hero-inner :last-child { margin-bottom: 0; }
 
 /* ---- page body ------------------------------------------------------------------ */
 main { max-width: 1100px; margin: 0 auto; padding: 8px 24px 32px; }
@@ -108,7 +101,7 @@ p { margin: 0 0 14px; }
 /* legend: swatch beside text (text never wears the series colour) */
 .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13.5px; color: var(--text-secondary); margin: 8px 0 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.legend i { width: 12px; height: 12px; display: inline-block; }
 
 /* ---- author statistics (as in the Shiny app's statistics panels) ----------------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
@@ -132,6 +125,10 @@ p { margin: 0 0 14px; }
 .boxes .lost .ttl { color: var(--bad); }
 .boxes .gained .ttl { color: #3d8b3d; }
 .boxes .big { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+/* the two box charts sit side by side under their statistics panels */
+.author-charts { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
+.chart-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px 28px; }
+.chart-title { color: var(--text-primary); font-size: 16px; font-weight: 700; margin: 12px 0 6px; }
 
 /* ---- tables ------------------------------------------------------------------------ */
 .data-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
@@ -184,7 +181,6 @@ summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .dashboard-footer p { margin: 0; }
 
 @media (max-width: 800px) {
-  .hero-inner { grid-template-columns: 1fr; }
   .updated { margin-left: 0; }
   .explainer-grid { grid-template-columns: 1fr; }
   main { padding: 8px 12px 24px; }

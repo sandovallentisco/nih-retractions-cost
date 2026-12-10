@@ -9,7 +9,6 @@ import { css, el, html, fmtInt, fmtDollar, fmtDollarShort, fmtPct, fmtSignedPct,
          fmtLongDate, loadData, setLastUpdated } from "./common.js";
 
 const STATUS = ["Not NIH Funded", "NIH Funded"];             // stack order: bottom -> top
-const STATUS_LABEL = { "NIH Funded": "NIH-funded", "Not NIH Funded": "Not NIH-funded" };
 const STATUS_VAR = { "NIH Funded": "--nih", "Not NIH Funded": "--other" };
 
 let DATA = null;                                             // dashboard.json
@@ -27,12 +26,6 @@ function niceTicks(min, max, count = 5) {                   // round tick values
   return { ticks, step };
 }
 const scale = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
-// Bar path: 4px rounded data end, square at the baseline. dir = "up" or "right".
-function barPath(x, y, w, h, dir) {
-  const r = Math.max(0, Math.min(4, w / 2, h / 2));
-  if (dir === "up") return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
-}
 function newSvg(container, width, height, label) {
   container.replaceChildren();
   return el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": label }, container);
@@ -120,25 +113,15 @@ function stackedColumns(container, rows, { xMin, xMax, xLabel, tickEvery, refLin
   });
   el("text", { x: m.left + innerW / 2, y: height - 4, "text-anchor": "middle" }, svg, xLabel);
 
-  xs.forEach((x) => {
-    const counts = byX.get(x), g = el("g", { class: "mark" }, svg);
+  xs.forEach((x) => {                                             // one plain stacked column per x value
+    const counts = byX.get(x);
     let base = 0;
-    const visible = STATUS.filter((s) => counts[s] > 0);
-    visible.forEach((s, i) => {
+    STATUS.filter((s) => counts[s] > 0).forEach((s, i) => {
       const y0 = y(base), y1 = y(base + counts[s]);
       const gap = i > 0 ? 2 : 0;                                    // 2px surface gap between segments
-      const h = Math.max(0, y0 - y1 - gap);
-      const path = i === visible.length - 1 ? barPath(xCenter(x) - barW / 2, y1, barW, h, "up")
-                                            : `M${xCenter(x) - barW / 2},${y1}h${barW}v${h}h${-barW}Z`;
-      el("path", { d: path, fill: css(STATUS_VAR[s]) }, g);
+      el("rect", { x: xCenter(x) - barW / 2, y: y1, width: barW, height: Math.max(0, y0 - y1 - gap), fill: css(STATUS_VAR[s]) }, svg);
       base += counts[s];
     });
-    const hit = el("rect", { class: "hit", x: xCenter(x) - band / 2, y: m.top, width: band, height: innerH }, svg);
-    hover(hit, g, (e) => showTip(e, `${xLabel}: ${x}`, [
-      { color: css("--nih"), label: "NIH-funded", value: fmtInt(counts["NIH Funded"]) },
-      { color: css("--other"), label: "Not NIH-funded", value: fmtInt(counts["Not NIH Funded"]) },
-      { label: "total", value: fmtInt(counts["NIH Funded"] + counts["Not NIH Funded"]) },
-    ]));
   });
 
   // Reference lines (group means): dashed, on a white halo, with a short label on top.
@@ -153,13 +136,13 @@ function stackedColumns(container, rows, { xMin, xMax, xLabel, tickEvery, refLin
 // =============================================================================
 // CHART 2: grouped horizontal bars (share of each funding group per category)
 // =============================================================================
-function groupedBars(container, rows, { labelAll }) {
+function groupedBars(container, rows) {
   const cats = [...new Set(rows.map((r) => r.label))];
   const get = (c, s) => rows.find((r) => r.label === c && r.status === s) || { n: 0, pct: 0 };
   cats.sort((a, b) => (get(b, "NIH Funded").pct + get(b, "Not NIH Funded").pct) - (get(a, "NIH Funded").pct + get(a, "Not NIH Funded").pct));
   const width = container.clientWidth || 700;
   const barH = 10, pairGap = 2, labelH = 18, rowPad = 12, rowH = labelH + 2 * barH + pairGap + rowPad;
-  const m = { top: 22, right: labelAll ? 52 : 16, bottom: 6, left: 0 };
+  const m = { top: 22, right: 52, bottom: 6, left: 0 };            // right margin keeps room for the % labels
   const height = m.top + cats.length * rowH + m.bottom;
   const { ticks } = niceTicks(0, Math.max(...rows.map((r) => r.pct), 1), width < 500 ? 3 : 5);
   const x = scale(0, ticks[ticks.length - 1], m.left, width - m.right);
@@ -170,18 +153,14 @@ function groupedBars(container, rows, { labelAll }) {
     el("text", { x: x(t), y: 12, "text-anchor": t === 0 ? "start" : "middle" }, svg, `${t}%`);
   });
   cats.forEach((c, i) => {
-    const top = m.top + i * rowH, g = el("g", { class: "mark" }, svg);
+    const top = m.top + i * rowH;
     el("text", { x: m.left, y: top + 13, class: "value-label" }, svg, c);   // category name above its bars
     ["NIH Funded", "Not NIH Funded"].forEach((s, j) => {
       const v = get(c, s), yb = top + labelH + j * (barH + pairGap);
       const w = Math.max(0, x(v.pct) - x(0));
-      if (w > 0) el("path", { d: barPath(x(0), yb, w, barH, "right"), fill: css(STATUS_VAR[s]) }, g);
-      if (labelAll) el("text", { x: x(0) + w + 6, y: yb + barH - 1 }, g, fmtPct(v.pct));
+      if (w > 0) el("rect", { x: x(0), y: yb, width: w, height: barH, fill: css(STATUS_VAR[s]) }, svg);
+      el("text", { x: x(0) + w + 6, y: yb + barH - 1 }, svg, fmtPct(v.pct));  // value at the end of each bar
     });
-    const hit = el("rect", { class: "hit", x: 0, y: top, width, height: rowH }, svg);
-    hover(hit, g, (e) => showTip(e, c, ["NIH Funded", "Not NIH Funded"].map((s) => ({
-      color: css(STATUS_VAR[s]), label: `of ${STATUS_LABEL[s]} articles (${fmtInt(get(c, s).n)})`, value: fmtPct(get(c, s).pct),
-    }))));
   });
 }
 
@@ -219,7 +198,7 @@ function changeBoxes(container, rows, { dollars }) {
     el("line", { x1: cx, x2: cx, y1: y(r.p10), y2: y(r.p90), stroke: whisker, "stroke-width": 1 }, g);       // whisker
     [r.p10, r.p90].forEach((v) => el("line", { x1: cx - 5, x2: cx + 5, y1: y(v), y2: y(v), stroke: whisker, "stroke-width": 1 }, g));
     const boxH = Math.max(0, y(r.p25) - y(r.p75));
-    el("rect", { x: cx - boxW / 2, y: y(r.p75), width: boxW, height: boxH, rx: 2, fill: css(r.year <= 0 ? "--pre" : "--post") }, g);  // IQR
+    el("rect", { x: cx - boxW / 2, y: y(r.p75), width: boxW, height: boxH, fill: css(r.year <= 0 ? "--pre" : "--post") }, g);  // IQR
     el("line", { x1: cx - boxW / 2, x2: cx + boxW / 2, y1: y(r.p50), y2: y(r.p50), stroke: whisker, "stroke-width": 1.5 }, g);  // median
     return g;
   });
@@ -244,17 +223,11 @@ function changeBoxes(container, rows, { dollars }) {
 function renderHeadline() {
   const h = DATA.headline;
   document.getElementById("data-date").textContent =
-    `Data as of ${fmtLongDate(h.data_date)} · Alejandro Sandoval-Lentisco & John P.A. Ioannidis`;
-  const kpis = document.getElementById("kpis"); kpis.replaceChildren();
-  [["U.S. retracted papers", fmtInt(h.total_articles), "Retraction Watch Database"],
-   ["NIH funded", fmtInt(h.nih_articles), `${fmtPct(h.percent_funded)} of them`],
-   ["Adj. funding lost", fmtDollarShort(h.total_cost), `attributed cost, ${h.cpi_year} dollars`],
-   ["Authors' own grants", fmtDollarShort(h.total_cost_personal_pi_adj), `${fmtInt(h.n_grants_personal_pi)} grants, ${h.cpi_year} dollars`],
-  ].forEach(([label, value, sub]) => {
-    const box = html("div", "kpi-box");
-    box.append(html("p", "", label), html("p", "value", value), html("p", "sub", sub));
-    kpis.appendChild(box);
-  });
+    `Data as of ${fmtLongDate(h.data_date)} · Sources: Retraction Watch Database, NIH ExPORTER and PubMed`;
+  // The two headline counts, written as a sentence with large numerals.
+  document.getElementById("hero-figures").replaceChildren(
+    html("strong", "", fmtInt(h.total_articles)), " U.S. papers retracted, ",
+    html("strong", "", fmtInt(h.nih_articles)), ` of them (${fmtPct(h.percent_funded)}) funded by the NIH`);
 
   document.getElementById("cost-text").textContent =
     `As of ${h.month_year}, ${fmtInt(h.nih_articles)} of the ${fmtInt(h.total_articles)} U.S. retracted articles (${fmtPct(h.percent_funded)}) were linked to at least one NIH grant. ` +
@@ -275,12 +248,6 @@ function renderHeadline() {
     `${fmtDollarShort(h.total_cost_personal_pi)} in nominal dollars (${fmtDollarShort(h.total_cost_personal_pi_adj)} in ${h.cpi_year} dollars) from ${fmtInt(h.n_grants_personal_pi)} grants was associated with retracted papers.`;
 }
 
-function countsTable(rows) {                                  // {x, status, n} -> [x, NIH, other] rows
-  const byX = new Map();
-  rows.forEach((r) => { const v = byX.get(r.x) || { "NIH Funded": 0, "Not NIH Funded": 0 }; v[r.status] = r.n; byX.set(r.x, v); });
-  return [...byX.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => [String(k), fmtInt(v["NIH Funded"]), fmtInt(v["Not NIH Funded"])]);
-}
-
 function renderYears() {
   const key = state.years, rows = DATA.articles[key].map((r) => ({ x: r.year, status: r.status, n: r.n }));
   const label = key === "publication_year" ? "Publication year" : "Retraction year";
@@ -288,7 +255,6 @@ function renderYears() {
   const years = rows.map((r) => r.x);
   stackedColumns(document.getElementById("chart-years"), rows,
     { xMin: Math.min(...years), xMax: Math.max(...years), xLabel: label, tickEvery: 10 });
-  table(document.getElementById("table-years"), [label, "NIH-funded", "Not NIH-funded"], countsTable(rows), [1, 2]);
 }
 
 function renderLag() {
@@ -309,14 +275,13 @@ function renderLag() {
   document.getElementById("lag-text").textContent =
     `NIH-funded articles took ${h.nih_mean_lag.toFixed(1)} years on average to be retracted, compared with ${h.oth_mean_lag.toFixed(1)} years for other U.S. retracted articles (Mann-Whitney ${fmtP(h.lag_test_p)}). ` +
     `Much of the gap reflects the reasons for retraction: NIH-funded articles are more often retracted after image-integrity problems and formal misconduct investigations, which take years to resolve.`;
-  table(document.getElementById("table-lag"), ["Years", "NIH-funded", "Not NIH-funded"], countsTable(rows), [1, 2]);
 }
 
 function renderShare() {
   const key = state.share, g = DATA.articles.group_sizes;
   let rows = DATA.articles[key];
   if (key === "publishers") rows = rows.map((r) => ({ ...r, pct: (r.n / g[r.status]) * 100 }));  // counts -> shares
-  groupedBars(document.getElementById("chart-share"), rows, { labelAll: key !== "publishers" });
+  groupedBars(document.getElementById("chart-share"), rows);
   const titles = { reasons: "Top Reasons for Retraction", domains: "Scientific Domains", publishers: "Top Retracted Publishers" };
   document.getElementById("share-title").textContent = titles[key];
   const captions = {
@@ -326,11 +291,6 @@ function renderShare() {
   };
   document.getElementById("share-caption").textContent =
     `${captions[key]} Groups: ${fmtInt(g["NIH Funded"])} NIH-funded and ${fmtInt(g["Not NIH Funded"])} other articles.`;
-  const labels = [...new Set(rows.map((r) => r.label))];
-  const pick = (l, s) => rows.find((r) => r.label === l && r.status === s) || { n: 0, pct: 0 };
-  table(document.getElementById("table-share"), ["Category", "NIH-funded (n)", "NIH-funded (%)", "Not NIH-funded (n)", "Not NIH-funded (%)"],
-    labels.map((l) => [l, fmtInt(pick(l, "NIH Funded").n), fmtPct(pick(l, "NIH Funded").pct), fmtInt(pick(l, "Not NIH Funded").n), fmtPct(pick(l, "Not NIH Funded").pct)]),
-    [1, 2, 3, 4]);
 }
 
 // One statistics panel in the style of the former Shiny app.

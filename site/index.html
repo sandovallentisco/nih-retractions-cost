@@ -22,12 +22,10 @@
   <!-- ===================== HERO BANNER ===================== -->
   <section class="hero-banner">
     <div class="hero-inner">
-      <div class="hero-text">
-        <h1>The Cost of Retracted Research to the NIH</h1>
-        <p class="kicker">A Living Analysis · updated weekly</p>
-        <p class="meta" id="data-date">Loading data…</p>
-      </div>
-      <div class="kpis" id="kpis"></div>
+      <h1>The Cost of Retracted Research to the NIH</h1>
+      <p class="kicker">A Living Analysis · updated weekly</p>
+      <p class="hero-figures" id="hero-figures"></p>
+      <p class="meta" id="data-date">Loading data…</p>
     </div>
   </section>
 
@@ -60,8 +58,7 @@
         </div>
         <div class="legend" data-legend="status"></div>
         <div class="chart" id="chart-years"></div>
-        <p class="note">The figure starts in 1980; every estimate includes all articles. Hover over a column to read its values.</p>
-        <details><summary>Show data table</summary><div class="table-wrap" id="table-years"></div></details>
+        <p class="note">The figure starts in 1980; every estimate includes all articles.</p>
       </div>
 
       <div class="card">
@@ -70,7 +67,6 @@
         <div class="legend" data-legend="status" id="lag-legend"></div>
         <div class="chart" id="chart-lag"></div>
         <p class="note" id="lag-caption"></p>
-        <details><summary>Show data table</summary><div class="table-wrap" id="table-lag"></div></details>
       </div>
 
       <div class="card">
@@ -85,7 +81,6 @@
         <div class="legend" data-legend="status"></div>
         <div class="chart" id="chart-share"></div>
         <p class="note" id="share-caption"></p>
-        <details><summary>Show data table</summary><div class="table-wrap" id="table-share"></div></details>
       </div>
     </section>
 
@@ -103,16 +98,19 @@
           </div>
         </div>
         <div class="stats" id="author-stats"></div>
-      </div>
-      <div class="card">
-        <h3>Change in Annual NIH Funding vs. Year −3</h3>
-        <div class="legend" data-legend="period"></div>
-        <div class="chart" id="chart-funding"></div>
-      </div>
-      <div class="card">
-        <h3>Change in Active NIH Grants vs. Year −3</h3>
-        <div class="legend" data-legend="period"></div>
-        <div class="chart" id="chart-grants"></div>
+        <div class="author-charts">
+          <div class="legend" data-legend="period"></div>
+          <div class="chart-pair">
+            <div>
+              <h4 class="chart-title">Change in Annual NIH Funding vs. Year −3</h4>
+              <div class="chart" id="chart-funding"></div>
+            </div>
+            <div>
+              <h4 class="chart-title">Change in Active NIH Grants vs. Year −3</h4>
+              <div class="chart" id="chart-grants"></div>
+            </div>
+          </div>
+        </div>
         <p class="note" id="authors-caption"></p>
         <details><summary>Show data table</summary><div class="table-wrap" id="table-authors"></div></details>
       </div>
