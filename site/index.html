@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NIH Retraction Cost Dashboard</title>
+  <title>NIH Funding Behind Retracted Articles</title>
   <meta name="description" content="A weekly updated analysis of the NIH funding behind U.S. retracted articles and of the funding of their authors after retraction.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="navbar">
-    <a class="brand" href="./">NIH Retraction Cost Dashboard</a>
+    <a class="brand" href="./">NIH Retractions Dashboard</a>
     <nav aria-label="Sections">
       <a href="#cost">Summary Stats</a>
       <a href="#articles">Article Characteristics</a>
-      <a href="#authors">Author Consequences</a>
+      <a href="#authors">Author Funding</a>
       <a href="methods.html">Methods</a>
     </nav>
     <p class="updated" id="last-updated"></p>
@@ -22,7 +22,7 @@
   <!-- ===================== HERO BANNER ===================== -->
   <section class="hero-banner">
     <div class="hero-inner">
-      <h1>The Cost of Retracted Research to the NIH</h1>
+      <h1>NIH Funding Behind Retracted Articles</h1>
       <p class="kicker">A Living Analysis · updated weekly</p>
       <p class="hero-figures" id="hero-figures"></p>
       <p class="meta" id="data-date">Loading data…</p>
@@ -32,15 +32,15 @@
   <main>
     <!-- ===================== SUMMARY ===================== -->
     <section id="cost">
-      <h2>Direct cost to the NIH</h2>
+      <h2>NIH funding attributed to retracted articles</h2>
       <p id="cost-text"></p>
       <div class="card">
-        <h3>Retraction Costs Summary (Raw and CPI Adjusted)</h3>
+        <h3>Attributed NIH Funding Summary (Raw and CPI Adjusted)</h3>
         <table class="data-table" id="cost-table">
           <thead><tr><th scope="col">Statistic</th><th scope="col" class="num">Nominal dollars</th><th scope="col" class="num" id="cost-table-adj"></th></tr></thead>
           <tbody></tbody>
         </table>
-        <p class="note">Nominal dollars are amounts as awarded. Adjusted values use the Consumer Price Index for All Urban Consumers (CPI-AUCSL, FRED) of each article's publication year. <a href="methods.html#attribution">How the cost is attributed</a>.</p>
+        <p class="note">Nominal dollars are amounts as awarded. Adjusted values use the Consumer Price Index for All Urban Consumers (CPI-AUCSL, FRED) of each article's publication year. <a href="methods.html#attribution">How the funding is attributed</a>.</p>
         <div class="callout" id="grants-text"></div>
       </div>
     </section>
@@ -86,18 +86,28 @@
 
     <!-- ===================== AUTHORS ===================== -->
     <section id="authors">
-      <h2>Author consequences</h2>
+      <h2>Author funding before and after retraction</h2>
       <p id="authors-text"></p>
+
+      <div class="card">
+        <h3>Still funded after retraction, compared with similar NIH investigators</h3>
+        <p class="lead" id="comparison-text"></p>
+        <div class="legend" id="comparison-legend"></div>
+        <div class="chart" id="chart-comparison"></div>
+        <p class="note" id="comparison-caption"></p>
+        <details><summary>Show data table</summary><div class="table-wrap" id="table-comparison"></div></details>
+      </div>
+
       <div class="card">
         <div class="card-head">
-          <h3>Retracted first and last authors</h3>
+          <h3>First and last authors: NIH funding in the three years before and after retraction</h3>
           <div class="pills" role="radiogroup" aria-label="Authors shown" data-target="cohort">
-            <button type="button" role="radio" aria-checked="true" data-value="all">All authors</button>
-            <button type="button" role="radio" aria-checked="false" data-value="single">1 paper retracted</button>
-            <button type="button" role="radio" aria-checked="false" data-value="multi">&gt;1 papers retracted</button>
+            <button type="button" role="radio" aria-checked="true" data-value="all">All</button>
+            <button type="button" role="radio" aria-checked="false" data-value="single">1 retracted article</button>
+            <button type="button" role="radio" aria-checked="false" data-value="multi">&gt;1 retracted articles</button>
           </div>
         </div>
-        <div class="stats" id="author-stats"></div>
+        <div class="prose" id="cohort-text"></div>
         <div class="author-charts">
           <div class="legend" data-legend="period"></div>
           <div class="chart-pair">

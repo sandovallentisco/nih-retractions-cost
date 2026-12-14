@@ -17,7 +17,7 @@ function update() {
   show("pubs-b-out", fmtInt(pB));
   show("share-a", `${fmtDollarShort(aA)} / ${fmtInt(pA)} = ${fmtDollar(aA / pA)}`);   // share of grant A
   show("share-b", `${fmtDollarShort(aB)} / ${fmtInt(pB)} = ${fmtDollar(aB / pB)}`);   // share of grant B
-  show("share-total", fmtDollar(aA / pA + aB / pB));                                  // the article's cost
+  show("share-total", fmtDollar(aA / pA + aB / pB));                                  // the article's attributed funding
 }
 
 ["award-a", "pubs-a", "award-b", "pubs-b"].forEach((id) =>

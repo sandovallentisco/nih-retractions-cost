@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Methods · NIH Retraction Cost Dashboard</title>
-  <meta name="description" content="Data sources and methods of the NIH Retraction Cost Dashboard.">
+  <title>Methods · NIH Funding Behind Retracted Articles</title>
+  <meta name="description" content="Data sources and methods of the dashboard on the NIH funding behind retracted articles.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="navbar">
-    <a class="brand" href="./">NIH Retraction Cost Dashboard</a>
+    <a class="brand" href="./">NIH Retractions Dashboard</a>
     <nav aria-label="Sections">
       <a href="./#cost">Summary Stats</a>
       <a href="./#articles">Article Characteristics</a>
-      <a href="./#authors">Author Consequences</a>
+      <a href="./#authors">Author Funding</a>
       <a href="methods.html" aria-current="page">Methods</a>
     </nav>
     <p class="updated" id="last-updated"></p>
@@ -23,7 +23,7 @@
     <div class="hero-inner">
       <div class="hero-text">
         <h1>Methods</h1>
-        <p class="kicker">How the dashboard is built and how the costs are attributed</p>
+        <p class="kicker">How the dashboard is built and how the funding is attributed</p>
       </div>
     </div>
   </section>
@@ -31,7 +31,7 @@
   <main>
     <!-- ===================== ATTRIBUTION ===================== -->
     <section id="attribution">
-      <h2>How a retracted article's cost is attributed</h2>
+      <h2>How NIH funding is attributed to a retracted article</h2>
       <div class="prose">
         <p>A grant rarely funds a single article. We therefore spread each grant's total award evenly over all the publications that PubMed lists under it, and give each retracted article the share of every grant it cites. An article funded by two grants receives a share of each, and the two shares are added. Move the sliders to see how this works.</p>
       </div>
@@ -57,7 +57,7 @@
           <div class="eq-op">+</div>
           <div><span class="eq-label">Share of grant B</span><span class="eq-value" id="share-b"></span></div>
           <div class="eq-op">=</div>
-          <div><span class="eq-label">Attributed cost of the article</span><span class="eq-value strong" id="share-total"></span></div>
+          <div><span class="eq-label">Attributed funding of the article</span><span class="eq-value strong" id="share-total"></span></div>
         </div>
         <p class="note">A grant with few publications gives each of them a large share, so the estimate is sensitive to grants with very few PubMed-indexed papers (see the sensitivity analysis in the Supplementary Materials).</p>
       </div>
@@ -70,7 +70,7 @@
         <p>Retracted articles come from the <a href="https://gitlab.com/crossref/retraction-watch-data">Retraction Watch Database</a>, restricted to retractions with at least one U.S. affiliation and excluding expressions of concern, corrections, retract-and-replace notices and retractions due to publisher or administrative errors. Grant numbers come from each article's PubMed record, and the number of publications of each grant from a PubMed search of its grant number.</p>
         <p>Grant amounts come from every fiscal year of <a href="https://reporter.nih.gov/exporter">NIH ExPORTER</a> since 1985. Each award is counted once per fiscal year through its parent record; the costs of sub-projects, which are already included in the parent's total, are added only when an award has no funded parent record. Grants first funded after the article was published are excluded. Inflation is adjusted with the Consumer Price Index of each article's publication year.</p>
         <p>Personal grants are research, career and fellowship awards (R, K and F activity codes, and the NIH Director's DP1, DP2 and DP5 awards) whose principal investigator was the first or last author of the same retracted article. Center, infrastructure, training and cooperative grants are treated as institutional.</p>
-        <p>The author analysis links first and last authors to the grants they held as principal investigators by name. When a name matches several NIH investigators, only the grants of the investigator at the institution of the retracted article are kept. Funding is compared in the three years before and after the first retraction, for authors whose first retraction allows both windows to be observed.</p>
+        <p>The author analysis links first and last authors to the grants they held as principal investigators by name. When a name matches several NIH investigators, only the grants of the investigator at the institution of the retracted article are kept. Funding is compared in the three years before and after the first retraction, for authors whose first retraction allows both windows to be observed. As a reference, authors funded before their retraction are compared with NIH investigators without retracted articles who were funded in the same years, received a similar amount and had a similar time since their first NIH award. The same comparison is made for investigators who appear only as middle authors of retracted articles and whose name belongs to a single NIH investigator.</p>
         <p>The pipeline runs every week with GitHub Actions: it downloads the latest data, recomputes every number with the same code as the article and republishes this dashboard.</p>
         <ul class="links">
           <li>Article: <a href="https://doi.org/10.64898/2026.07.04.26357187">Sandoval-Lentisco &amp; Ioannidis, <em>Cost of Retracted Articles to the NIH: a Living Analysis</em>, medRxiv</a></li>

@@ -27,6 +27,22 @@ INPUT_FILE = os.path.join(BASE_DIR, "data", "processed", "FINAL_Retractions_with
 OUTPUT_FILE = os.path.join(BASE_DIR, "data", "processed", "FINAL_Retractions_Costs_and_Pubs.csv")
 
 
+def grant_query(grant_id):
+    """PubMed search for every way a grant number may be written.
+
+    PubMed stores grant numbers as the authors or the publisher wrote them and
+    only unifies some of them, so "AM020579", "AM20579" and "AM-20579" can be
+    three separate entries. Searching one spelling would undercount the
+    publications. A space also matches a hyphen.
+    """
+    code, serial = grant_id[:2], grant_id[2:]                 # "AM020579" -> "AM", "020579"
+    short = serial.lstrip("0")                                # "020579" -> "20579"
+    spellings = [f"{code}{serial}", f"{code} {serial}",       # AM020579, AM 020579
+                 f"{code}{short}", f"{code} {short}"]         # AM20579,  AM 20579
+    unique = dict.fromkeys(spellings)                         # drop repeats, keep the order
+    return " OR ".join(f'"{s}"[Grant Number]' for s in unique)  # any spelling; each paper counted once
+
+
 def fetch_publication_count(grant_id):
     """Return the PubMed publication count for a single NIH grant ID.
 
@@ -35,7 +51,7 @@ def fetch_publication_count(grant_id):
     aborting an entire ~hour-long run for one transient network glitch.
     """
     try:
-        handle = Entrez.esearch(db="pubmed", term=f"{grant_id}[Grant Number]", retmax=1)
+        handle = Entrez.esearch(db="pubmed", term=grant_query(grant_id), retmax=1)
         record = Entrez.read(handle)
         handle.close()
         return int(record["Count"])
@@ -43,7 +59,7 @@ def fetch_publication_count(grant_id):
         tqdm.write(f"[!] Connection failed for {grant_id}. Reason: {exc}")
         time.sleep(2)
         try:
-            handle = Entrez.esearch(db="pubmed", term=f"{grant_id}[Grant Number]", retmax=1)
+            handle = Entrez.esearch(db="pubmed", term=grant_query(grant_id), retmax=1)
             record = Entrez.read(handle)
             handle.close()
             return int(record["Count"])

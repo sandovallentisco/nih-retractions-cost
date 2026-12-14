@@ -11,6 +11,9 @@
 # 8-character NIH core ID (IC + serial number) and looks up the corresponding
 # aggregated cost.
 #
+# Grants of other agencies that ExPORTER also lists (AHRQ, CDC, FDA...) are left
+# out: only NIH grants count.
+#
 # Grants that only started AFTER the paper was published cannot have funded
 # it (they usually reflect later, retrospective links made by the authors), so
 # they are excluded: a grant is dropped when its first funded fiscal year
@@ -30,7 +33,7 @@ import re
 import pandas as pd
 from tqdm import tqdm
 
-from src.config import BASE_DIR, OUTPUT_FILE
+from src.config import BASE_DIR, NON_NIH_AGENCIES, OUTPUT_FILE
 
 NIH_FILE = os.path.join(BASE_DIR, "data", "processed", "MASTER_NIH_Projects.csv")
 FINAL_OUTPUT_FILE = os.path.join(BASE_DIR, "data", "processed", "FINAL_Retractions_with_Costs.csv")
@@ -115,6 +118,8 @@ def link_funding_costs():
         total_paper_cost = 0.0
 
         for core_id in cleaned_grants:
+            if core_id[:2] in NON_NIH_AGENCIES:     # e.g. HS024075 (AHRQ): not an NIH grant
+                continue
             if started_after_publication(first_fy.get(core_id), publication_dates[index]):
                 excluded_grants.append(core_id)     # cannot have funded this paper
                 continue

@@ -15,7 +15,9 @@
 #     PRJFUNDING file), never the grant's whole annual total;
 #   * a person who is PI of the parent row of an award is credited with the
 #     parent amount only - their own component rows of that award are already
-#     included in it and are dropped.
+#     included in it and are dropped;
+#   * awards of other agencies listed in ExPORTER (AHRQ, CDC, FDA...) are
+#     left out, so the ledger holds NIH funding only.
 #
 # Output columns (data/processed/MASTER_PI_History.csv), one row per person,
 # grant and fiscal year:
@@ -32,7 +34,7 @@ import re
 import pandas as pd
 from tqdm import tqdm
 
-from src.config import BASE_DIR
+from src.config import BASE_DIR, NON_NIH_AGENCIES
 from src.nih_merger import (attach_historical_costs, extract_core_id, is_subproject,
                             load_historical_costs, to_amount)
 
@@ -40,6 +42,7 @@ from src.nih_merger import (attach_historical_costs, extract_core_id, is_subproj
 # names across fiscal years, so we accept any of the listed aliases.
 TARGET_COLUMNS_UPPER = {
     "APPLICATION_ID", "SUBPROJECT_ID",                     # row keys (historical cost link)
+    "ADMINISTERING_IC",                                    # agency or institute that runs the award
     "CORE_PROJECT_NUM", "PROJECT_NUM", "FULL_PROJECT_NUM",
     "TOTAL_COST", "TOTAL_COST_SUB_PROJECT",
     "PI_NAMES", "PI_NAME", "PRINCIPAL_INVESTIGATORS", "CONTACT_PI_PROJECT_LEADER",
@@ -112,6 +115,7 @@ def generate_pi_history(
             continue
 
         rows = rows.dropna(subset=[id_col, pi_col])                 # need a grant and a PI
+        rows = rows[~rows['ADMINISTERING_IC'].isin(NON_NIH_AGENCIES)].copy()  # NIH awards only
         rows['Fiscal_Year'] = fiscal_year
         rows['Grant_ID'] = rows[id_col]
         rows['Cleaned_ID'] = rows[id_col].apply(extract_core_id)

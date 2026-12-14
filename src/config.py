@@ -29,6 +29,19 @@ INPUT_FILE = os.path.join(BASE_DIR, "data", "raw", "retraction_watch", "retracti
 OUTPUT_FILE = os.path.join(BASE_DIR, "data", "processed", "retraction_watch_with_funding.csv")
 
 # ---------------------------------------------------------------------------
+# Agencies in ExPORTER that are not part of the NIH
+# ---------------------------------------------------------------------------
+# ExPORTER also lists awards of other agencies. These two-letter codes (the
+# same ones that start a grant's core ID, e.g. "HS" in HS024075) identify
+# them, so that every step counts NIH money only.
+NON_NIH_AGENCIES = {
+    "HS", "FD", "OH",                                      # AHRQ, FDA, NIOSH
+    "CC", "CD", "CE", "CI", "CK", "DD", "DP", "EH", "EP",  # CDC centers and offices...
+    "GD", "GH", "HK", "HM", "IP", "MN", "PH", "PS", "SH",
+    "SO", "TP", "TS", "WC",                                # ...including ATSDR (TS)
+}
+
+# ---------------------------------------------------------------------------
 # Entrez credentials
 # ---------------------------------------------------------------------------
 # ``.get`` and ``.strip`` defend against the common mistake of leaving

@@ -13,15 +13,18 @@ pubmed_funding_project/
 |       +-- FINAL_Retractions_Costs_and_Pubs.csv  # Paper-level table: Retraction Watch + grants, costs, publication counts
 |       +-- Author_Funding_Matches.csv        # Retracted author -> grant / fiscal-year funding (consequences analysis)
 |       +-- annual_cpi.csv                    # Yearly CPI and inflation multipliers (from src/cpi_fetcher.py)
+|       +-- exclusion_counts.csv              # U.S. retractions removed by each scope rule (src/data_handler.py)
+|       +-- NIH_yearly_totals.csv             # All NIH funding per fiscal year (from src/nih_merger.py)
 |       +-- author_collision_flags.csv        # Per-author name-collision flags        (built by build_collision_flags.R)
 |       +-- author_grant_keep.csv             # Per (author, grant) keep flag for the correction (built by build_collision_flags.R)
+|       +-- author_matched_comparison.csv     # Authors vs similar NIH investigators, without names (built by R/build_matched_comparison.R)
 |       +-- (intermediate CSVs: retraction_watch_with_funding.csv,
 |           FINAL_Retractions_with_Costs.csv, pubmed_cache.csv)
 |
 +-- src/                                      # Python data pipeline (steps 1-7)
 |   +-- config.py                             # Global paths and API credentials (read from .env)
 |   +-- downloader.py                         # Downloads the raw NIH ExPORTER and Retraction Watch data
-|   +-- data_handler.py                       # Filters U.S. papers and removes publisher-error retractions
+|   +-- data_handler.py                       # Keeps U.S. retractions; drops publisher errors and retract-and-replace
 |   +-- entrez_client.py                      # Queries PubMed (NCBI Entrez) for grants and study designs
 |   +-- pubmed_cache.py                       # Local cache of PubMed responses (avoids re-querying)
 |   +-- seed_cache_from_existing.py           # Seeds the PubMed cache from previously retrieved results
@@ -40,6 +43,7 @@ pubmed_funding_project/
 |
 +-- R/
 |   +-- analysis.R                            # ALL statistics: costs, grants, time to retraction, author consequences
+|   +-- build_matched_comparison.R            # Compares the authors with similar NIH investigators
 |   +-- plot_theme.R                          # Shared colours and ggplot theme of the manuscripts
 |   +-- build_site_data.R                     # Writes site/data/dashboard.json from R/analysis.R
 |
@@ -47,6 +51,8 @@ pubmed_funding_project/
 +-- supplementary_materials.qmd               # Supplementary methods, sensitivity analyses and figures; sources R/analysis.R
 +-- references.bib                            # Bibliography for both manuscripts
 +-- science.csl                               # Citation style (numbered, Science) for both manuscripts
++-- changes.lua                               # Filter that shows revised text, [text]{.rev}, in red when asked
++-- reference.docx                            # Word template: pandoc's default plus the red style used by changes.lua
 |
 +-- site/                                     # Living dashboard (static; published with GitHub Pages)
 |   +-- index.html                            # Dashboard: summary, article characteristics, author consequences

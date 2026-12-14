@@ -16,10 +16,12 @@
   --nih:            #005b96;   /* NIH-funded */
   --other:          #b3b3b3;   /* not NIH-funded (gray70, as in the Shiny app) */
   --pre:            #008e82;   /* before the first retraction */
+  --year0:          #bfbfbf;   /* year of the first retraction */
   --post:           #d16b2a;   /* after the first retraction */
   --retraction:     #d9534f;   /* first-retraction marker */
   --good:           #5cb85c;
   --bad:            #d9534f;
+  --peers:          #8c8c8c;   /* NIH investigators without retracted articles */
 }
 
 * { box-sizing: border-box; }
@@ -103,29 +105,10 @@ p { margin: 0 0 14px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; display: inline-block; }
 
-/* ---- author statistics (as in the Shiny app's statistics panels) ----------------- */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
-.stat-panel { border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
-.stat-panel h4 { color: var(--heading); font-size: 13.5px; font-weight: 700; text-transform: uppercase; margin: 0 0 12px; }
-.prepost { display: flex; justify-content: space-between; text-align: center; margin-bottom: 10px; }
-.prepost > div { width: 48%; }
-.prepost > div + div { border-left: 1px solid #eeeeee; }
-.prepost .lbl { font-size: 11.5px; color: #777; text-transform: uppercase; font-weight: 700; }
-.prepost .num { font-size: 22px; font-weight: 700; color: var(--text-primary); }
-.change { text-align: center; margin-bottom: 6px; }
-.change .lbl { font-size: 13px; color: #666; text-transform: uppercase; font-weight: 700; }
-.change .num { font-size: 20px; font-weight: 700; }
-.change .test { font-size: 12px; color: #777; margin-top: 2px; }
-.stat-panel .extra { font-size: 13.5px; color: #555; text-align: center; margin-top: 4px; }
-.boxes { display: flex; gap: 10px; margin-top: 12px; font-size: 12px; text-align: center; }
-.boxes > div { flex: 1; padding: 10px; border-radius: 6px; }
-.boxes .lost { background: #fdf2f2; border: 1px solid #fadcdc; }
-.boxes .gained { background: #f4fdf5; border: 1px solid #d4edda; }
-.boxes .ttl { font-weight: 700; margin-bottom: 4px; }
-.boxes .lost .ttl { color: var(--bad); }
-.boxes .gained .ttl { color: #3d8b3d; }
-.boxes .big { font-size: 18px; font-weight: 700; color: var(--text-primary); }
-/* the two box charts sit side by side under their statistics panels */
+/* ---- author section ------------------------------------------------------------- */
+.legend i.dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; box-sizing: border-box; }
+.prose .lead { margin: 10px 0 0; line-height: 1.55; }
+/* the two box charts sit side by side under the text */
 .author-charts { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
 .chart-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px 28px; }
 .chart-title { color: var(--text-primary); font-size: 16px; font-weight: 700; margin: 12px 0 6px; }

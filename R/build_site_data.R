@@ -35,15 +35,18 @@ headline <- list(
   total_cost         = total_cost,                      # attributed cost, cpi_year $
   total_cost_nominal = total_cost_nominal,              # attributed cost, nominal $
   mean_cost          = mean_cost,                       # per article, cpi_year $
-  pct_of_budget      = pct_of_budget,                   # share of one NIH annual budget
+  pct_of_nih_funding = pct_of_nih_funding,              # attributed funding, % of all NIH funding
+  nih_total_funding  = nih_total_funding,               # all NIH funding, nominal $
+  nih_first_fy       = nih_first_fy,                    # fiscal years it covers
+  nih_last_fy        = nih_last_fy,
   n_unique_grants    = n_unique_grants,                 # distinct grants behind the papers
   total_cost_unique_grants   = total_cost_unique_grants,
   pct_personal_of_grants     = pct_personal_of_grants,
   n_grants_personal_pi       = n_grants_personal_pi,     # personal grants held by the authors
   total_cost_personal_pi     = total_cost_personal_pi,
   total_cost_personal_pi_adj = total_cost_personal_pi_adj,
-  nih_mean_lag       = nih_mean_lag_val,                # mean years to retraction
-  oth_mean_lag       = oth_mean_lag_val,
+  nih_median_lag     = nih_lag$median_lag,              # median years to retraction
+  oth_median_lag     = oth_lag$median_lag,
   lag_test_p         = nih_lag_test$p.value
 )
 
@@ -75,8 +78,8 @@ articles <- list(
   group_sizes      = as.list(deframe(group_sizes))       # papers per funding group (named)
 )
 
-# --- 3. Consequences to retracted authors, for three groups of authors --------------------
-cohort_json <- function(result, label) {
+# --- 3. Funding of the authors of retracted articles, for three groups of authors ---------
+cohort_json <- function(result, label, matched) {        # matched = row of the comparison with other investigators
   box <- function(change_col) {                          # boxplot numbers per year offset
     result$year_grid %>%
       group_by(year = diff_retracted) %>%
@@ -91,6 +94,9 @@ cohort_json <- function(result, label) {
     median_pre       = result$median_pre,       median_post      = result$median_post,
     mean_pre         = result$mean_pre,         mean_post        = result$mean_post,
     pct_change       = result$pct_change,
+    n_both           = result$n_both,           # authors funded in both periods...
+    median_both_pre  = result$median_both_pre,  # ...their median before
+    median_both_post = result$median_both_post, # ...and after
     funding_p        = result$funding_test$p.value,
     n_funded_pre     = result$n_funded_pre,     n_funded_post    = result$n_funded_post,
     pct_funded_pre   = result$pct_funded_pre,   pct_funded_post  = result$pct_funded_post,
@@ -102,6 +108,8 @@ cohort_json <- function(result, label) {
     grants_p         = result$grants_test$p.value,
     grants_pooled_pre  = result$grants_pooled_pre,
     grants_pooled_post = result$grants_pooled_post,
+    kept_pct         = matched$kept,            # % of the authors funded before who still are after
+    comparable_pct   = matched$comparable,      # ...and of similar NIH investigators without retractions
     funding_box      = box(Funding_Change),     # Figure 1 A/C
     grants_box       = box(Grants_Change)       # Figure 1 B/D
   )
@@ -112,11 +120,16 @@ authors <- list(
                   first_fy = exporter_first_fy, latest_fy = latest_fiscal_year),
   n_collision_authors = n_collision_authors,
   cohorts  = list(
-    all    = cohort_json(full_cohort, "All authors"),
+    all    = cohort_json(full_cohort, "All authors", cmp_all),
     single = cohort_json(summarise_authors(filter(df_authors_cohort, Num_Retractions == 1)),
-                         "1 retracted paper"),
-    multi  = cohort_json(multi_retraction, "More than 1 retracted paper")
-  )
+                         "1 retracted paper", cmp_one),
+    multi  = cohort_json(multi_retraction, "More than 1 retracted paper", cmp_multi)
+  ),
+  # Share still funded after the retraction, next to similar NIH investigators without retractions.
+  comparison = comparison_table %>%
+    mutate(id = c("all", "single", "multi", "middle")) %>%   # same keys as the cohorts, plus middle authors
+    select(id, n, n_comp, kept, comparable, diff, low, high, p),  # one row per group of authors
+  middle_p = middle_test$p.value                              # first/last vs middle authors (Welch)
 )
 
 # --- 4. Write ---------------------------------------------------------------------------

@@ -79,6 +79,9 @@ jobs:
       - name: Rebuild name-collision tables
         run: Rscript build_collision_flags.R
 
+      - name: Compare the authors with similar NIH investigators
+        run: Rscript R/build_matched_comparison.R
+
       - name: Build dashboard data (same code as the article)
         run: Rscript R/build_site_data.R
 

@@ -1,5 +1,5 @@
 // =============================================================================
-// NIH Retraction Cost Dashboard
+// NIH Funding Behind Retracted Articles: dashboard
 // -----------------------------------------------------------------------------
 // Reads data/dashboard.json (written every week by R/build_site_data.R from the
 // same code as the article) and draws every chart as plain SVG. No libraries,
@@ -81,7 +81,8 @@ function drawLegends() {
   document.querySelectorAll('[data-legend="status"]').forEach((node) =>
     node.replaceChildren(legendItem("--nih", "NIH-funded"), legendItem("--other", "Not NIH-funded")));
   document.querySelectorAll('[data-legend="period"]').forEach((node) =>
-    node.replaceChildren(legendItem("--pre", "Pre-retraction (years −3 to 0)"),
+    node.replaceChildren(legendItem("--pre", "Pre-retraction (years −3 to −1)"),
+                         legendItem("--year0", "Retraction (year 0)"),
                          legendItem("--post", "Post-retraction (years 1 to 3)"),
                          legendItem("--text-primary", "Mean change", "line"),
                          legendItem("--retraction", "First retraction", "line")));
@@ -198,7 +199,7 @@ function changeBoxes(container, rows, { dollars }) {
     el("line", { x1: cx, x2: cx, y1: y(r.p10), y2: y(r.p90), stroke: whisker, "stroke-width": 1 }, g);       // whisker
     [r.p10, r.p90].forEach((v) => el("line", { x1: cx - 5, x2: cx + 5, y1: y(v), y2: y(v), stroke: whisker, "stroke-width": 1 }, g));
     const boxH = Math.max(0, y(r.p25) - y(r.p75));
-    el("rect", { x: cx - boxW / 2, y: y(r.p75), width: boxW, height: boxH, fill: css(r.year <= 0 ? "--pre" : "--post") }, g);  // IQR
+    el("rect", { x: cx - boxW / 2, y: y(r.p75), width: boxW, height: boxH, fill: css(r.year < 0 ? "--pre" : r.year > 0 ? "--post" : "--year0") }, g);  // IQR
     el("line", { x1: cx - boxW / 2, x2: cx + boxW / 2, y1: y(r.p50), y2: y(r.p50), stroke: whisker, "stroke-width": 1.5 }, g);  // median
     return g;
   });
@@ -218,6 +219,51 @@ function changeBoxes(container, rows, { dollars }) {
 }
 
 // =============================================================================
+// CHART 4: dots, share still funded after retraction vs similar investigators
+// =============================================================================
+const fmtPoints = (v) => (Math.abs(v) < 0.05 ? "0.0" : minus((v > 0 ? "+" : "") + v.toFixed(1)));  // "+2.8" / "−1.7" / "0.0"
+const fmtCI = (r) => `${minus(r.low.toFixed(1))} to ${minus(r.high.toFixed(1))}`;
+function comparisonDots(container, rows, labels) {
+  const width = container.clientWidth || 700, narrow = width < 560;
+  const labelH = 18, dotH = 16, rowPad = 12, rowH = labelH + dotH + rowPad;
+  const m = { top: 22, right: 14, bottom: 26, left: 8 };
+  const height = m.top + rows.length * rowH + m.bottom;
+  const values = rows.flatMap((r) => [r.kept, r.comparable]);
+  const lo = Math.floor((Math.min(...values) - 2) / 5) * 5;               // a little room on both sides
+  const hi = Math.ceil((Math.max(...values) + 2) / 5) * 5;
+  const { ticks } = niceTicks(lo, hi, narrow ? 3 : 4);
+  const x = scale(ticks[0], ticks[ticks.length - 1], m.left, width - m.right);
+  const peers = css("--peers"), authors = css("--nih");
+
+  const svg = newSvg(container, width, height, "Share of authors still funded after retraction, next to similar NIH investigators");
+  ticks.forEach((t) => {                                                    // vertical hairlines, % labels below
+    el("line", { x1: x(t), x2: x(t), y1: m.top, y2: height - m.bottom, stroke: css("--grid"), "stroke-width": 1 }, svg);
+    el("text", { x: x(t), y: height - 8, "text-anchor": "middle" }, svg, `${t}%`);
+  });
+  el("text", { x: width - m.right, y: 12, "text-anchor": "end" }, svg,      // header of the right-hand column
+     narrow ? "Difference (95% CI)" : "Difference, percentage points (95% CI)");
+
+  rows.forEach((r, i) => {
+    const top = m.top + i * rowH, cy = top + labelH + dotH / 2;
+    el("text", { x: m.left, y: top + 13, class: "value-label" }, svg,     // group name and size
+       `${narrow ? labels[r.id].short : labels[r.id].long} (${fmtInt(r.n)})`);
+    el("text", { x: width - m.right, y: top + 13, "text-anchor": "end", class: "value-label" }, svg,
+       `${fmtPoints(r.diff)} (${fmtCI(r)})`);
+    const g = el("g", { class: "mark" }, svg);
+    el("line", { x1: x(r.comparable), x2: x(r.kept), y1: cy, y2: cy, stroke: css("--axis"), "stroke-width": 2 }, g);
+    el("circle", { cx: x(r.comparable), cy, r: 5, fill: css("--card"), stroke: peers, "stroke-width": 2 }, g);   // similar investigators
+    el("circle", { cx: x(r.kept), cy, r: 5.5, fill: authors, stroke: css("--card"), "stroke-width": 1.5 }, g);   // authors
+    const hit = el("rect", { class: "hit", x: 0, y: top, width, height: rowH }, svg);
+    hover(hit, g, (e) => showTip(e, `${labels[r.id].long} (${fmtInt(r.n)} authors)`, [
+      { color: authors, label: "authors still funded", value: fmtPct(r.kept) },
+      { color: peers, label: "similar investigators still funded", value: fmtPct(r.comparable) },
+      { label: "difference, points (95% CI)", value: `${fmtPoints(r.diff)} (${fmtCI(r)})` },
+      { label: "similar investigators per author (median)", value: fmtInt(r.n_comp) },
+    ]));
+  });
+}
+
+// =============================================================================
 // SECTIONS
 // =============================================================================
 function renderHeadline() {
@@ -232,7 +278,8 @@ function renderHeadline() {
   document.getElementById("cost-text").textContent =
     `As of ${h.month_year}, ${fmtInt(h.nih_articles)} of the ${fmtInt(h.total_articles)} U.S. retracted articles (${fmtPct(h.percent_funded)}) were linked to at least one NIH grant. ` +
     `Each grant's award is shared among all the publications that PubMed lists under it, and each retracted article receives its share of every grant it cites. ` +
-    `Summed over these articles, the attributed cost is ${fmtDollarShort(h.total_cost_nominal)} in nominal dollars, or ${fmtDollarShort(h.total_cost)} in ${h.cpi_year} dollars, about ${h.pct_of_budget.toFixed(1)}% of one year of the NIH budget.`;
+    `Summed over these articles, the attributed funding is ${fmtDollarShort(h.total_cost_nominal)} in nominal dollars (${fmtDollarShort(h.total_cost)} in ${h.cpi_year} dollars), about ${h.pct_of_nih_funding.toFixed(2)}% of the $${fmtInt(Math.round(h.nih_total_funding / 1e9))} billion awarded by the NIH in fiscal years ${h.nih_first_fy}–${h.nih_last_fy} (nominal dollars). ` +
+    `These amounts reflect funding that supported the research, not a cost of its retraction.`;
   document.getElementById("cost-table-adj").textContent = `${h.cpi_year} dollars`;
   const body = document.querySelector("#cost-table tbody"); body.replaceChildren();
   DATA.cost_summary.forEach((r) => {
@@ -263,18 +310,18 @@ function renderLag() {
   stackedColumns(document.getElementById("chart-lag"), rows.filter((r) => r.x <= cap), {
     xMin: 0, xMax: cap, xLabel: "Years between publication and retraction", tickEvery: 5,
     refLines: [
-      { value: h.oth_mean_lag, label: `${h.oth_mean_lag.toFixed(1)} yr`, color: css("--text-secondary") },
-      { value: h.nih_mean_lag, label: `${h.nih_mean_lag.toFixed(1)} yr`, color: css("--nih") },
+      { value: h.oth_median_lag, label: `${h.oth_median_lag} yr`, color: css("--text-secondary") },
+      { value: h.nih_median_lag, label: `${h.nih_median_lag} yr`, color: css("--nih") },
     ],
   });
-  const legend = document.getElementById("lag-legend");           // keys for the two mean lines
-  legend.append(legendItem("--nih", "NIH-funded mean", "line"), legendItem("--text-secondary", "Not NIH-funded mean", "line"));
+  const legend = document.getElementById("lag-legend");           // keys for the two median lines
+  legend.append(legendItem("--nih", "NIH-funded median", "line"), legendItem("--text-secondary", "Not NIH-funded median", "line"));
   const over = rows.filter((r) => r.x > cap).reduce((s, r) => s + r.n, 0);
   document.getElementById("lag-caption").textContent =
-    `Note: the axis stops at ${cap} years; ${fmtInt(over)} articles with longer lags are not drawn but are included in the means.`;
+    `Note: the axis stops at ${cap} years; ${fmtInt(over)} articles with longer lags are not drawn but are included in the medians.`;
   document.getElementById("lag-text").textContent =
-    `NIH-funded articles took ${h.nih_mean_lag.toFixed(1)} years on average to be retracted, compared with ${h.oth_mean_lag.toFixed(1)} years for other U.S. retracted articles (Mann-Whitney ${fmtP(h.lag_test_p)}). ` +
-    `Much of the gap reflects the reasons for retraction: NIH-funded articles are more often retracted after image-integrity problems and formal misconduct investigations, which take years to resolve.`;
+    `NIH-funded articles took a median of ${h.nih_median_lag} years to be retracted, compared with ${h.oth_median_lag} years for other U.S. retracted articles (Mann-Whitney ${fmtP(h.lag_test_p)}). ` +
+    `Part of the gap reflects the reasons for retraction: NIH-funded articles are more often retracted after image-integrity problems and formal misconduct investigations, which take years to resolve.`;
 }
 
 function renderShare() {
@@ -293,55 +340,65 @@ function renderShare() {
     `${captions[key]} Groups: ${fmtInt(g["NIH Funded"])} NIH-funded and ${fmtInt(g["Not NIH Funded"])} other articles.`;
 }
 
-// One statistics panel in the style of the former Shiny app.
-function statPanel(title, preLabel, pre, postLabel, post, change, testText, extra) {
-  const panel = html("div", "stat-panel");
-  panel.appendChild(html("h4", "", title));
-  const pp = html("div", "prepost");
-  [[preLabel, pre], [postLabel, post]].forEach(([l, v]) => {
-    const d = html("div"); d.append(html("div", "lbl", l), html("div", "num", v)); pp.appendChild(d);
-  });
-  const ch = html("div", "change");
-  const num = html("span", "num", change.text); num.style.color = css(change.value < 0 ? "--bad" : "--good");
-  ch.append(html("span", "lbl", "Change: "), num, html("div", "test", testText));
-  panel.append(pp, ch);
-  if (extra) panel.appendChild(extra);
-  return panel;
-}
+// Section text and the comparison with similar NIH investigators (all groups at once).
+const GROUP_LABELS = {
+  all:    { long: "First and last authors, all",                    short: "First/last, all" },
+  single: { long: "First and last authors, 1 retracted article",    short: "First/last, 1 retracted" },
+  multi:  { long: "First and last authors, >1 retracted articles",  short: "First/last, >1 retracted" },
+  middle: { long: "Middle authors only",                            short: "Middle authors only" },
+};
+function renderComparison() {
+  const a = DATA.authors, w = a.window, rows = a.comparison;
+  const get = (id) => rows.find((r) => r.id === id);
+  const all = get("all"), multi = get("multi"), mid = get("middle");
+  const often = (r) => (r.kept < r.comparable ? "less often" : "more often");   // wording follows the data
 
-function renderAuthors() {
-  const a = DATA.authors, c = a.cohorts[state.cohort], w = a.window;
   document.getElementById("authors-text").textContent =
-    `NIH funding of the first and last authors of retracted articles in the three years before and after their first retraction (year 0). ` +
-    `To observe both windows, the cohort includes authors whose first retraction happened between ${w.first} and ${w.last} (NIH ExPORTER covers fiscal years ${w.first_fy} to ${w.latest_fy}). ` +
+    `NIH funding of the authors of retracted articles in the three years before and after their first retraction (year 0). ` +
+    `The main analysis covers first and last authors, who are usually the principal investigators. ` +
+    `To observe both windows, it includes authors whose first retraction happened between ${w.first} and ${w.last} (NIH ExPORTER covers fiscal years ${w.first_fy} to ${w.latest_fy}). ` +
     `For the ${fmtInt(a.n_collision_authors)} names shared by several NIH investigators, only the grants of the investigator at the institution of the retracted article are kept. Amounts are in ${DATA.headline.cpi_year} dollars.`;
 
-  const boxes = html("div", "boxes");
-  const lost = html("div", "lost"), gained = html("div", "gained");
-  lost.append(html("div", "ttl", "LOST ALL FUNDING"), html("div", "", "(had pre, $0 post)"),
-              html("div", "big", fmtPct(c.lost_all_pct)), html("div", "", `${fmtInt(c.n_lost_all)} of ${fmtInt(c.n_funded_pre)} funded authors`));
-  gained.append(html("div", "ttl", "GAINED FUNDING"), html("div", "", "($0 pre, had post)"),
-                html("div", "big", fmtPct(c.gained_pct)), html("div", "", `${fmtInt(c.n_gained)} of ${fmtInt(c.n_authors)} authors`));
-  boxes.append(lost, gained);
+  document.getElementById("comparison-text").textContent =
+    `Of the ${fmtInt(all.n)} first and last authors with NIH funding in the three years before their first retraction, ${fmtPct(all.kept)} still had it in the three years after, ` +
+    `compared with ${fmtPct(all.comparable)} of NIH investigators without retracted articles who had been funded in the same years, had received a similar amount and had a similar time since their first NIH award (median, ${fmtInt(all.n_comp)} investigators per author). ` +
+    `Authors with more than one retracted article kept their funding ${often(multi)} than their comparison group (${fmtPct(multi.kept)} vs ${fmtPct(multi.comparable)}). ` +
+    `Investigators who appeared only as middle authors of retracted articles kept it ${often(mid)} than theirs (${fmtPct(mid.kept)} vs ${fmtPct(mid.comparable)}); ` +
+    `the difference between first/last and middle authors was ${fmtPoints(all.diff - mid.diff)} percentage points (${fmtP(a.middle_p)}).`;
 
-  const fundingExtra = html("div");
-  fundingExtra.append(
-    html("div", "extra", `Mean: ${fmtDollar(c.mean_pre)} → ${fmtDollar(c.mean_post)}`),
-    html("div", "extra", `Authors with any NIH funding: ${fmtPct(c.pct_funded_pre)} → ${fmtPct(c.pct_funded_post)} (McNemar ${fmtP(c.funded_p)})`),
-    boxes);
-  const grantsExtra = html("div", "extra",
-    `Distinct grants across the cohort: ${fmtInt(c.grants_pooled_pre)} → ${fmtInt(c.grants_pooled_post)} (${fmtSignedPct((c.grants_pooled_post - c.grants_pooled_pre) / c.grants_pooled_pre * 100)})`);
+  const legend = document.getElementById("comparison-legend");
+  const dotItem = (fill, stroke, text) => {
+    const item = html("span"), key = html("i", "dot");
+    key.style.background = fill; key.style.borderColor = stroke;
+    item.append(key, document.createTextNode(text));
+    return item;
+  };
+  legend.replaceChildren(dotItem(css("--nih"), css("--nih"), "Authors of retracted articles"),
+                         dotItem(css("--card"), css("--peers"), "Similar NIH investigators without retracted articles"));
+  comparisonDots(document.getElementById("chart-comparison"), rows, GROUP_LABELS);
+  document.getElementById("comparison-caption").textContent =
+    `Note: each row shows the share of authors funded before the retraction who were still funded in the three years after, next to the share among their comparison investigators. ` +
+    `On the right, the difference in percentage points with its 95% confidence interval. Middle authors are investigators who appear only as middle authors of retracted articles and whose name belongs to a single NIH investigator. ` +
+    `The comparison is exploratory and does not account for research field or institution.`;
+  table(document.getElementById("table-comparison"),
+    ["Authors", "Authors compared", "Still funded", "Similar investigators still funded", "Difference, points (95% CI)", "p-value"],
+    rows.map((r) => [GROUP_LABELS[r.id].long, fmtInt(r.n), fmtPct(r.kept), fmtPct(r.comparable),
+                     `${fmtPoints(r.diff)} (${fmtCI(r)})`, fmtP(r.p).replace("p = ", "").replace("p ", "")]),
+    [1, 2, 3, 4, 5]);
+}
 
-  const stats = document.getElementById("author-stats");
-  stats.replaceChildren(
-    statPanel(`Per-author annual funding (median, 3-year windows) · ${fmtInt(c.n_authors)} authors`,
-      "Median pre-retraction", fmtDollar(c.median_pre), "Median post-retraction", fmtDollar(c.median_post),
-      { value: c.pct_change, text: fmtSignedPct(c.pct_change) }, `Paired Wilcoxon signed-rank test: ${fmtP(c.funding_p)}`, fundingExtra),
-    statPanel("Active NIH grants per author (3-year windows)",
-      "Mean pre-retraction", c.mean_grants_pre.toFixed(2), "Mean post-retraction", c.mean_grants_post.toFixed(2),
-      { value: c.mean_grants_post - c.mean_grants_pre,
-        text: fmtSignedPct((c.mean_grants_post - c.mean_grants_pre) / c.mean_grants_pre * 100) },
-      `Paired Wilcoxon signed-rank test: ${fmtP(c.grants_p)}`, grantsExtra));
+// First and last authors: funding before and after, for the selected group.
+function renderAuthors() {
+  const c = DATA.authors.cohorts[state.cohort];
+  const share = html("p", "lead",
+    `${fmtPct(c.pct_funded_pre)} of the ${fmtInt(c.n_authors)} authors had NIH funding in the three years before their first retraction and ${fmtPct(c.pct_funded_post)} in the three years after (McNemar's test, ${fmtP(c.funded_p)}): ` +
+    `${fmtInt(c.n_lost_all)} of the ${fmtInt(c.n_funded_pre)} funded authors had none after, and ${fmtInt(c.n_gained)} authors without funding before had some after. ` +
+    `Mean annual NIH funding per author went from ${fmtDollar(c.mean_pre)} to ${fmtDollar(c.mean_post)}, and the mean number of active grants from ${c.mean_grants_pre.toFixed(2)} to ${c.mean_grants_post.toFixed(2)} (paired Wilcoxon test, ${fmtP(c.grants_p)}).`);
+  const median = html("p", "lead",
+    `The median annual funding fell from ${fmtDollar(c.median_pre)} to ${fmtDollar(c.median_post)} (paired Wilcoxon test, ${fmtP(c.funding_p)}), but it should be read with caution: ` +
+    `${fmtPct(100 - c.pct_funded_post)} of the authors had no NIH funding after retraction, so the median lies close to $0 and small changes in the number of funded authors shift it considerably. ` +
+    `Among the ${fmtInt(c.n_both)} authors funded in both periods, the median went from ${fmtDollar(c.median_both_pre)} to ${fmtDollar(c.median_both_post)}.`);
+  document.getElementById("cohort-text").replaceChildren(share, median);
 
   changeBoxes(document.getElementById("chart-funding"), c.funding_box, { dollars: true });
   changeBoxes(document.getElementById("chart-grants"), c.grants_box, { dollars: false });
@@ -369,7 +426,7 @@ function setupPills() {
   });
 }
 function renderAll() {
-  drawLegends(); renderHeadline(); renderYears(); renderLag(); renderShare(); renderAuthors();
+  drawLegends(); renderHeadline(); renderYears(); renderLag(); renderShare(); renderComparison(); renderAuthors();
 }
 
 async function main() {

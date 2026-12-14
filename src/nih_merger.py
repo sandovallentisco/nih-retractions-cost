@@ -5,6 +5,8 @@
 # identifiers, sums the cost of each grant across all fiscal years and emits
 # ``data/processed/MASTER_NIH_Projects.csv`` - one row per unique grant
 # core ID with its full historical funding total and a per-year breakdown.
+# It also writes ``data/processed/NIH_yearly_totals.csv``: all NIH funding per
+# fiscal year, used to express the attributed funding as a share of the total.
 #
 # How ExPORTER stores money (and why the rules below matter):
 #   * Every award appears once per fiscal year as a PARENT row (empty
@@ -28,7 +30,7 @@ import re
 import pandas as pd
 from tqdm import tqdm
 
-from src.config import BASE_DIR
+from src.config import BASE_DIR, NON_NIH_AGENCIES
 
 # Columns kept when reading each annual project CSV (all others are skipped).
 TARGET_COLUMNS = {
@@ -39,6 +41,7 @@ TARGET_COLUMNS = {
     "SUBPROJECT_ID",           # empty on the parent row, filled on each component row
     "TOTAL_COST",              # parent rows: whole award for the fiscal year
     "TOTAL_COST_SUB_PROJECT",  # component rows: the component's share of the award
+    "ADMINISTERING_IC",        # agency or institute that runs the award, e.g. "CA" (NCI), "FD" (FDA)
 }
 
 
@@ -139,6 +142,7 @@ def merge_nih_csvs(
         return
 
     first_file = True
+    yearly_totals = []                     # all NIH funding, one entry per fiscal year
 
     for prj_file in tqdm(prj_files, desc="Processing FY files"):
         # Fiscal year from the filename (0 if the pattern is missing).
@@ -164,12 +168,20 @@ def merge_nih_csvs(
 
         rows['COMBINED_COST'] = award_cost(rows)                    # parent once, components only if needed
 
+        # All NIH funding of the year (awards of other agencies left out).
+        is_nih = ~rows['ADMINISTERING_IC'].isin(NON_NIH_AGENCIES)
+        yearly_totals.append({'Fiscal_Year': fiscal_year,
+                              'NIH_Funding': rows.loc[is_nih, 'COMBINED_COST'].sum()})
+
         # One row per grant and fiscal year.
         yearly = rows.groupby('Cleaned_ID', as_index=False)['COMBINED_COST'].sum()
         yearly['Fiscal_Year'] = fiscal_year
         yearly[['Cleaned_ID', 'Fiscal_Year', 'COMBINED_COST']].to_csv(
             temp_file, mode='a', index=False, header=first_file)
         first_file = False
+
+    totals_file = os.path.join(os.path.dirname(output_file), 'NIH_yearly_totals.csv')
+    pd.DataFrame(yearly_totals).sort_values('Fiscal_Year').to_csv(totals_file, index=False)
 
     print("\nPHASE 2: Aggregating grants into unique rows...")
     df = pd.read_csv(temp_file, low_memory=False)

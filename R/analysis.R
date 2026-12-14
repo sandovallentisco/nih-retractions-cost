@@ -6,7 +6,7 @@
 # Run from: the project root (paths below are relative to it), e.g.
 #           source("R/analysis.R")
 # Inputs:   the CSVs in data/processed/ written by the Python pipeline (src/)
-#           and by build_collision_flags.R
+#           and by build_collision_flags.R and R/build_matched_comparison.R
 # =============================================================================
 suppressPackageStartupMessages({
   library(tidyverse)  # dplyr, tidyr, readr, stringr, purrr, ggplot2 and lubridate
@@ -20,6 +20,7 @@ Sys.setlocale("LC_TIME", "C")                                                  #
 dollar_short <- label_dollar(accuracy = 0.01, scale_cut = cut_short_scale())  # 4.04e9 -> "$4.04B"
 # "$" written as "\$": a bare "$" followed by inline math would be read by pandoc as math.
 dollar_esc <- function(x) sub("$", "\\$", dollar(x, accuracy = 1), fixed = TRUE)
+fmt_num <- function(x) sub("-", "\u2212", sprintf("%.1f", x), fixed = TRUE)    # 1 decimal, true minus sign
 fmt_p <- function(p) {                                                        # p-value as text
   if (is.na(p)) return("NA")                                                  # no test result
   if (p < 0.001) "p < 0.001" else sprintf("p = %.3f", p)                      # 3 decimals or "< 0.001"
@@ -111,6 +112,11 @@ mean_cost          <- mean(df_papers$attributed_cost_adjusted, na.rm = TRUE)  # 
 total_cost_nominal <- sum(df_papers$attributed_cost_raw,       na.rm = TRUE)  # total, nominal $
 total_cost         <- sum(df_papers$attributed_cost_adjusted,  na.rm = TRUE)  # total, cpi_year $
 
+# Spread of the attributed funding between papers (cpi_year $).
+paper_costs <- df_papers$attributed_cost_adjusted[!is.na(df_papers$attributed_cost_adjusted)]  # one amount per paper
+median_cost <- median(paper_costs)                                    # half of the papers are below this amount
+iqr_cost    <- quantile(paper_costs, c(0.25, 0.75), names = FALSE)    # the middle half lies between these two
+
 # Grants that could not be shared out (0 PubMed papers) and grants excluded in the pipeline
 # because they were first funded after the paper was published (step 4, src/funding_cleaner_linker.py).
 n_grants_zero_pubs <- paper_grants %>% filter(grant_cost > 0, grant_pubs == 0) %>%
@@ -199,11 +205,32 @@ n_grants_personal_pi       <- nrow(pi_personal)                           # numb
 total_cost_personal_pi     <- sum(pi_personal$grant_cost)                 # nominal $
 total_cost_personal_pi_adj <- sum(pi_personal$grant_cost * pi_personal$mult)  # cpi_year $
 
-# --- 2.6 Reference values for the text ----------------------------------------------
-nih_annual_budget <- 47e9        # current annual NIH budget (US$)
-stern2014_nominal <- 46.9e6      # Stern et al. 2014: $46.9M nominal (about $58M in 2012 dollars)
-pct_of_budget     <- total_cost / nih_annual_budget * 100   # cpi_year $ vs one year of budget
-times_stern       <- total_cost_nominal / stern2014_nominal # nominal vs nominal
+# U.S. retractions removed by the scope rules (src/data_handler.py, pipeline step 1). Until the
+# pipeline writes the file, the Methods show "XX".
+exclusion_file <- file.path(data_dir, "exclusion_counts.csv")
+exclusions <- if (file.exists(exclusion_file)) {
+  deframe(read_csv(exclusion_file, show_col_types = FALSE))               # named vector: rule -> n
+} else NULL
+n_excluded <- function(rule) {                                            # number for the text
+  if (is.null(exclusions)) "XX" else comma(exclusions[[rule]])
+}
+
+# How much the rule matters (Supplementary Materials): grants without a code, and U01 grants.
+n_grants_no_code <- sum(is.na(grants_typed$activity))                     # code not recoverable
+pi_held_grants   <- filter(grants_typed, grant %in% pi_paper_grants$grant)  # held by the author as PI
+n_held_no_code   <- sum(is.na(pi_held_grants$activity))                   # ...without a code
+pi_held_u01      <- filter(pi_held_grants, activity == "U01")             # U01 grants held by the author
+n_u01_held       <- nrow(pi_held_u01)                                     # how many
+cost_u01_held_adj <- sum(pi_held_u01$grant_cost * pi_held_u01$mult)       # their funding, cpi_year $
+
+# --- 2.6 Share of all NIH funding ---------------------------------------------------
+# All NIH awards in ExPORTER, one row per fiscal year (pipeline step 2). Both amounts are in
+# nominal dollars, so neither inflation nor the growth of the NIH budget distorts the share.
+nih_yearly <- read_csv(file.path(data_dir, "NIH_yearly_totals.csv"), show_col_types = FALSE)
+nih_total_funding  <- sum(nih_yearly$NIH_Funding)                   # all NIH funding, nominal $
+nih_first_fy       <- min(nih_yearly$Fiscal_Year)                   # first fiscal year covered
+nih_last_fy        <- max(nih_yearly$Fiscal_Year)                   # last fiscal year covered
+pct_of_nih_funding <- total_cost_nominal / nih_total_funding * 100  # % attributed to retracted papers
 
 # =============================================================================
 # 3. TIME TO RETRACTION (years between publication and retraction)
@@ -211,12 +238,14 @@ times_stern       <- total_cost_nominal / stern2014_nominal # nominal vs nominal
 valid_lag_data <- df_papers %>%
   filter(retraction_lag >= 0)                          # drops missing and negative lags
 
-lag_means <- valid_lag_data %>%
-  group_by(Funding_Status) %>%                         # NIH-funded vs not
-  summarise(mean_lag = mean(retraction_lag))           # mean years to retraction
-
-nih_mean_lag_val <- round(lag_means$mean_lag[lag_means$Funding_Status == "NIH Funded"], 2)
-oth_mean_lag_val <- round(lag_means$mean_lag[lag_means$Funding_Status == "Not NIH Funded"], 2)
+# Median and interquartile range: the lags are very skewed, so the mean would be misleading.
+lag_summary <- valid_lag_data %>%
+  summarise(median_lag = median(retraction_lag),               # middle article
+            q1_lag     = quantile(retraction_lag, 0.25),       # first quartile
+            q3_lag     = quantile(retraction_lag, 0.75),       # third quartile
+            .by = Funding_Status)                              # NIH-funded vs not
+nih_lag <- filter(lag_summary, Funding_Status == "NIH Funded")      # one row each, for the text
+oth_lag <- filter(lag_summary, Funding_Status == "Not NIH Funded")
 
 # Mann-Whitney (Wilcoxon rank-sum) test: are lags longer in one group?
 nih_lag_test  <- wilcox.test(retraction_lag ~ Funding_Status, data = valid_lag_data, exact = FALSE)
@@ -256,6 +285,75 @@ reason_table <- paper_reasons %>%
               filter(retraction_lag >= 0) %>%                        # valid lags only
               summarise(median_lag = median(retraction_lag), .by = Category),
             by = "Category")
+
+# Values of the table quoted in the text.
+reason_pct <- function(category, group) {                            # "66%": share of a group listing a category
+  reason_table %>%
+    filter(Category == category, Funding_Status == group) %>%        # the one matching row
+    pull(pct) %>%                                                    # its percentage
+    sprintf("%.0f%%", .)                                             # rounded, with a % sign
+}
+reason_lag <- function(category) {                                   # median lag of a category, both groups
+  reason_table %>%
+    filter(Category == category) %>%                                 # two rows, same median
+    pull(median_lag) %>%
+    first()                                                          # keep one
+}
+n_years <- function(x) paste(x, if (x == 1) "year" else "years")    # "1 year" / "6 years"
+
+# --- Attributed NIH funding by retraction reason -------------------------------------------
+# Categories that point to misconduct or suspected misconduct (fabrication, plagiarism, paper
+# mills) or to the formal investigation of misconduct.
+misconduct_categories <- c("Data & image fabrication / manipulation", "Formal misconduct investigation",
+                           "Plagiarism / duplicate publication",
+                           "Paper mill / compromised peer review / AI generated content")
+reason_group_levels <- c(                                            # the four groups, in order of priority
+  "Fabrication or manipulation, plagiarism or duplication, paper mill, or misconduct investigation",
+  "Honest error (none of the above)",
+  "Reliability or reproducibility concerns only",
+  "Other or unspecified reasons")
+
+# One row per (NIH-funded article, reason category); Category is NA if no label falls in a category.
+nih_reason_funding <- df_papers %>%
+  filter(Funding_Status == "NIH Funded") %>%                         # articles with attributed funding
+  select(Record_ID, attributed_cost_adjusted) %>%                    # their funding, in CPI-year dollars
+  left_join(select(paper_reasons, Record_ID, Category), by = "Record_ID")
+
+# Each article goes to exactly one group (the first that applies), so the groups add up to the total.
+reason_groups <- nih_reason_funding %>%
+  summarise(group = case_when(
+              any(Category %in% misconduct_categories)                     ~ reason_group_levels[1],
+              any(Category %in% "Honest error")                            ~ reason_group_levels[2],
+              any(Category %in% "Reliability / reproducibility concerns")  ~ reason_group_levels[3],
+              TRUE                                                         ~ reason_group_levels[4]),
+            cost = first(attributed_cost_adjusted),                  # same value on every row of the article
+            .by = Record_ID)
+
+# Articles, total, share of the total, mean and median of each group.
+reason_group_table <- reason_groups %>%
+  summarise(n = n(), total = sum(cost), mean = mean(cost), median = median(cost), .by = group) %>%
+  mutate(share = total / sum(total) * 100,                           # % of all attributed funding
+         group = factor(group, levels = reason_group_levels)) %>%    # fixed order of the groups
+  arrange(group)
+
+# The same summaries for each category on its own (categories overlap, so rows do not add up).
+reason_category_funding <- nih_reason_funding %>%
+  filter(!is.na(Category)) %>%                                       # articles listing that category
+  summarise(n = n(), total = sum(attributed_cost_adjusted),
+            mean = mean(attributed_cost_adjusted), median = median(attributed_cost_adjusted),
+            .by = Category) %>%
+  mutate(Category = factor(Category, levels = names(reason_clusters))) %>%   # order of the definitions
+  arrange(Category)
+
+# Values quoted in the text: total and share of group i, and honest-error articles moved to group 1.
+group_total <- function(i) reason_group_table$total[i]
+group_share <- function(i) sprintf("%.0f%%", reason_group_table$share[i])
+honest_ids  <- nih_reason_funding %>% filter(Category %in% "Honest error") %>% distinct(Record_ID)
+n_honest_any        <- nrow(honest_ids)                              # articles with an honest-error label
+n_honest_misconduct <- reason_groups %>%                             # ...that also have a group-1 label
+  semi_join(honest_ids, by = "Record_ID") %>%
+  filter(group == reason_group_levels[1]) %>%
+  nrow()
 
 # "Formal misconduct investigation" is a pathway, not a defect: how often does it co-occur?
 misconduct_ids <- paper_reasons %>%
@@ -401,6 +499,13 @@ summarise_authors <- function(cohort) {
               median_post      = median(Annual_Funding_Post),                          # median $/year after
               mean_pre         = mean(Annual_Funding_Pre),                             # mean $/year before
               mean_post        = mean(Annual_Funding_Post),                            # mean $/year after
+              q1_pre           = quantile(Annual_Funding_Pre,  0.25, names = FALSE),   # interquartile range before
+              q3_pre           = quantile(Annual_Funding_Pre,  0.75, names = FALSE),
+              q1_post          = quantile(Annual_Funding_Post, 0.25, names = FALSE),   # ...and after
+              q3_post          = quantile(Annual_Funding_Post, 0.75, names = FALSE),
+              n_both           = sum(Annual_Funding_Pre > 0 & Annual_Funding_Post > 0),  # funded in both periods
+              median_both_pre  = median(Annual_Funding_Pre[Annual_Funding_Pre > 0 & Annual_Funding_Post > 0]),   # ...their median before
+              median_both_post = median(Annual_Funding_Post[Annual_Funding_Pre > 0 & Annual_Funding_Post > 0]),  # ...and after
               n_funded_pre     = sum(Annual_Funding_Pre  > 0),                         # authors with funding before
               n_funded_post    = sum(Annual_Funding_Post > 0),                         # ...and after
               pct_funded_pre   = mean(Annual_Funding_Pre  > 0) * 100,                  # % with any funding before
@@ -431,3 +536,44 @@ summarise_authors <- function(cohort) {
 # --- 5.4 Results: all authors, and authors with more than one retracted paper ---------
 full_cohort      <- summarise_authors(df_authors_cohort)
 multi_retraction <- summarise_authors(filter(df_authors_cohort, Num_Retractions > 1))
+
+# --- 5.5 Comparison with other NIH investigators ---------------------------------------
+# Authors with NIH funding before the retraction, next to similar investigators without retracted
+# articles: one row per author, written by R/build_matched_comparison.R.
+comparison_file <- file.path(data_dir, "author_matched_comparison.csv")
+if (file.exists(comparison_file)) {                                       # missing only before its first run
+  comparison <- read_csv(comparison_file, show_col_types = FALSE) %>%
+    mutate(kept         = Funding_Post > 0,                               # still funded after the retraction?
+           diff         = (kept - Comparable_Funded) * 100,               # minus the share of the comparable (points)
+           diff_dollars = Funding_Post - Comparable_Post)                 # same difference in dollars per year
+
+  # Mean difference of a group of authors, with its 95% confidence interval and p-value.
+  compare_authors <- function(authors) {
+    test_share   <- t.test(authors$diff)                                  # difference in the share funded
+    test_dollars <- t.test(authors$diff_dollars)                          # difference in annual funding
+    tibble(n           = nrow(authors),                                   # authors compared
+           n_comp      = median(authors$N_Comparable),                    # comparable investigators per author
+           kept        = mean(authors$kept) * 100,                        # % of authors still funded
+           comparable  = mean(authors$Comparable_Funded) * 100,           # % of comparable still funded
+           diff        = mean(authors$diff),                              # difference in points
+           low         = test_share$conf.int[1], high = test_share$conf.int[2],  # its 95% confidence interval
+           p           = test_share$p.value,
+           dollars     = mean(authors$diff_dollars),                      # difference in dollars per year
+           dollars_low = test_dollars$conf.int[1], dollars_high = test_dollars$conf.int[2],
+           dollars_p   = test_dollars$p.value)
+  }
+  first_last <- filter(comparison, Group == "First/last")                 # authors of the main analysis
+  middle     <- filter(comparison, Group == "Middle")                     # middle authors
+  comparison_table <- bind_rows(
+    `First and last authors, all`                             = compare_authors(first_last),
+    `First and last authors, one retracted article`           = compare_authors(filter(first_last, Num_Retractions == 1)),
+    `First and last authors, more than one retracted article` = compare_authors(filter(first_last, Num_Retractions > 1)),
+    `Middle authors`                                          = compare_authors(middle),
+    .id = "Group")
+  cmp_all    <- slice(comparison_table, 1)                                # rows quoted in the text
+  cmp_one    <- slice(comparison_table, 2)
+  cmp_multi  <- slice(comparison_table, 3)
+  cmp_middle <- slice(comparison_table, 4)
+  middle_test <- t.test(first_last$diff, middle$diff)                     # first/last vs middle (Welch)
+  middle_diff <- cmp_all$diff - cmp_middle$diff                           # difference in points
+}

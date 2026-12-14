@@ -17,7 +17,7 @@ ui <- fluidPage(
   tags$div(
     style = "max-width: 560px; margin: 80px auto; font-family: system-ui, sans-serif; line-height: 1.6;",
     tags$h2("The dashboard has moved"),
-    tags$p("The Cost of Retracted Research to the NIH dashboard is now at:"),
+    tags$p("The NIH Funding Behind Retracted Articles dashboard is now at:"),
     tags$p(tags$a(href = new_url, new_url))
   )
 )
